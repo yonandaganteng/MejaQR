@@ -53,7 +53,7 @@ func (h *OwnerMenuHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	var req createMenuItemRequest
 	if err := DecodeJSON(r, &req); err != nil {
-		WriteError(w, http.StatusBadRequest, "format JSON tidak valid")
+		WriteJSONDecodeError(w, err)
 		return
 	}
 
@@ -107,7 +107,7 @@ func (h *OwnerMenuHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	var req updateMenuItemRequest
 	if err := DecodeJSON(r, &req); err != nil {
-		WriteError(w, http.StatusBadRequest, "format JSON tidak valid")
+		WriteJSONDecodeError(w, err)
 		return
 	}
 	if req.Price != nil && *req.Price < 0 {
@@ -156,7 +156,7 @@ func (h *OwnerMenuHandler) ToggleSoldOut(w http.ResponseWriter, r *http.Request)
 
 	var req toggleSoldOutRequest
 	if err := DecodeJSON(r, &req); err != nil {
-		WriteError(w, http.StatusBadRequest, "format JSON tidak valid")
+		WriteJSONDecodeError(w, err)
 		return
 	}
 

@@ -29,6 +29,8 @@ export interface CafeProfile {
 	promo_title: string;
 	promo_description: string;
 	promo_image_url: string;
+	wifi_ssid: string;
+	wifi_password: string;
 	menu_version: number;
 }
 

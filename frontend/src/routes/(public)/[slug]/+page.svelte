@@ -160,7 +160,7 @@
 							type="search"
 							aria-label="Cari menu"
 							bind:value={searchQuery}
-							placeholder="Cari kopi, matcha, croissant..."
+							placeholder="Cari menu..."
 							class="motion-micro h-11 w-full rounded-full border border-border-hairline bg-surface-card pr-11 pl-11 text-sm font-medium text-ink-primary shadow-card placeholder:text-ink-muted focus:border-action-primary"
 						/>
 						{#if searchQuery}
@@ -180,9 +180,10 @@
 					<div
 						class="flex min-h-56 flex-col items-center justify-center rounded-3xl bg-surface-featured/70 p-8 text-center"
 					>
-						<p class="text-base font-extrabold text-ink-primary">Belum ketemu menu yang pas</p>
-						<p class="mt-1.5 max-w-xs text-xs leading-relaxed text-ink-secondary">
-							Coba kata kunci lain atau lihat semua menu yang tersedia.
+						<p class="text-base font-extrabold text-ink-primary">
+							{searchQuery.trim()
+								? 'Menu nggak ketemu. Coba kata lain ya.'
+								: 'Belum ada menu di kategori ini.'}
 						</p>
 						<button
 							type="button"

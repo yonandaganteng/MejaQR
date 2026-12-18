@@ -58,7 +58,7 @@ func (h *OwnerReviewHandler) Resolve(w http.ResponseWriter, r *http.Request) {
 
 	var req resolveReviewRequest
 	if err := DecodeJSON(r, &req); err != nil {
-		WriteError(w, http.StatusBadRequest, "format JSON tidak valid")
+		WriteJSONDecodeError(w, err)
 		return
 	}
 

@@ -1,11 +1,14 @@
 <script lang="ts">
 	import {
 		CalendarCheck,
+		Check,
 		CheckCircle2,
 		Clock,
+		Copy,
 		ExternalLink,
 		MapPin,
 		Star,
+		Wifi,
 		XCircle
 	} from '@lucide/svelte';
 	import { resolveMediaUrl } from '#lib/api/client';
@@ -32,6 +35,20 @@
 	let openStatus = $derived(computeOpenStatus(cafe, now));
 	let reservationUrl = $derived(buildReservationWhatsappUrl(cafe.whatsapp_number, cafe.name));
 	let instagramUrl = $derived(normalizeInstagramUrl(cafe.instagram_url));
+	let wifiSsid = $derived((cafe.wifi_ssid ?? '').trim());
+	let wifiPassword = $derived((cafe.wifi_password ?? '').trim());
+	let wifiCopied = $state(false);
+
+	async function copyWifiPassword() {
+		if (!wifiPassword || typeof navigator === 'undefined' || !navigator.clipboard) return;
+		try {
+			await navigator.clipboard.writeText(wifiPassword);
+			wifiCopied = true;
+			setTimeout(() => (wifiCopied = false), 1800);
+		} catch {
+			// Ignore clipboard permission errors
+		}
+	}
 </script>
 
 <header class="border-b border-border-hairline bg-surface-card">
@@ -98,6 +115,35 @@
 					<span>{openStatus.todayHours}</span>
 				</span>
 			</div>
+
+			{#if wifiSsid}
+				<div class="mt-3 flex flex-wrap items-center gap-2">
+					<div class="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full bg-surface-featured px-3.5 py-1.5 text-xs text-ink-primary">
+						<Wifi class="h-3.5 w-3.5 shrink-0 text-action-primary" />
+						<span class="truncate font-bold">{wifiSsid}</span>
+						{#if wifiPassword}
+							<span class="shrink-0 text-ink-muted">·</span>
+							<span class="font-mono-token truncate text-ink-secondary">{wifiPassword}</span>
+							<button
+								type="button"
+								onclick={copyWifiPassword}
+								class="motion-micro ml-0.5 inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full bg-surface-card px-2.5 py-1 text-[11px] font-bold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.96]"
+							>
+								{#if wifiCopied}
+									<Check class="h-3 w-3 text-status-open-bg" />
+									<span>Tersalin</span>
+								{:else}
+									<Copy class="h-3 w-3" />
+									<span>Salin</span>
+								{/if}
+							</button>
+						{/if}
+					</div>
+					<span class="sr-only" aria-live="polite">
+						{wifiCopied ? 'Password Wi-Fi tersalin' : ''}
+					</span>
+				</div>
+			{/if}
 		</div>
 
 		<!-- Action Pills: Reservasi, Google Maps, Instagram -->

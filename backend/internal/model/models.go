@@ -53,6 +53,8 @@ type CafeProfile struct {
 	PromoTitle        string         `json:"promo_title"`
 	PromoDescription  string         `json:"promo_description"`
 	PromoImageURL     string         `json:"promo_image_url"`
+	WifiSSID          string         `json:"wifi_ssid"`
+	WifiPassword      string         `json:"wifi_password"`
 	MenuVersion       int64          `json:"menu_version"`
 }
 

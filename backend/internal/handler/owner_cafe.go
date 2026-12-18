@@ -53,6 +53,8 @@ type updateCafeRequest struct {
 	PromoTitle        *string               `json:"promo_title"`
 	PromoDescription  *string               `json:"promo_description"`
 	PromoImageURL     *string               `json:"promo_image_url"`
+	WifiSSID          *string               `json:"wifi_ssid"`
+	WifiPassword      *string               `json:"wifi_password"`
 }
 
 func (h *OwnerCafeHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +66,7 @@ func (h *OwnerCafeHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	var req updateCafeRequest
 	if err := DecodeJSON(r, &req); err != nil {
-		WriteError(w, http.StatusBadRequest, "format JSON tidak valid")
+		WriteJSONDecodeError(w, err)
 		return
 	}
 
@@ -94,6 +96,8 @@ func (h *OwnerCafeHandler) Update(w http.ResponseWriter, r *http.Request) {
 		PromoTitle:        req.PromoTitle,
 		PromoDescription:  req.PromoDescription,
 		PromoImageURL:     req.PromoImageURL,
+		WifiSSID:          req.WifiSSID,
+		WifiPassword:      req.WifiPassword,
 	})
 	if errors.Is(err, repository.ErrNotFound) {
 		WriteError(w, http.StatusNotFound, "kafe tidak ditemukan")

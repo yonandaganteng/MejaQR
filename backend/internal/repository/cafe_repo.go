@@ -17,7 +17,8 @@ const cafeProfileColumns = `
 	id::text, slug, name, description, logo_url, whatsapp_number, instagram_url,
 	google_maps_url, google_review_url, google_rating::float8, google_review_count,
 	operating_hours, timezone, is_force_closed,
-	promo_active, promo_title, promo_description, promo_image_url, menu_version
+	promo_active, promo_title, promo_description, promo_image_url,
+	wifi_ssid, wifi_password, menu_version
 `
 
 type CafeRepository struct {
@@ -76,6 +77,8 @@ func (r *CafeRepository) GetAuthByEmail(ctx context.Context, email string) (*mod
 		&rec.Cafe.PromoTitle,
 		&rec.Cafe.PromoDescription,
 		&rec.Cafe.PromoImageURL,
+		&rec.Cafe.WifiSSID,
+		&rec.Cafe.WifiPassword,
 		&rec.Cafe.MenuVersion,
 		&rec.OwnerEmail,
 		&rec.PasswordHash,
@@ -168,6 +171,8 @@ type UpdateCafeParams struct {
 	PromoTitle        *string
 	PromoDescription  *string
 	PromoImageURL     *string
+	WifiSSID          *string
+	WifiPassword      *string
 }
 
 func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafeParams) (*model.CafeProfile, error) {
@@ -198,6 +203,8 @@ func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafe
 		    promo_title         = COALESCE($15, promo_title),
 		    promo_description   = COALESCE($16, promo_description),
 		    promo_image_url     = COALESCE($17, promo_image_url),
+		    wifi_ssid           = COALESCE($18, wifi_ssid),
+		    wifi_password       = COALESCE($19, wifi_password),
 		    menu_version        = menu_version + 1
 		WHERE id = $1::uuid AND is_active = TRUE
 		RETURNING %s
@@ -226,6 +233,8 @@ func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafe
 		p.PromoTitle,
 		p.PromoDescription,
 		p.PromoImageURL,
+		p.WifiSSID,
+		p.WifiPassword,
 	))
 }
 
@@ -258,6 +267,8 @@ func (r *CafeRepository) scanCafeProfile(row pgx.Row) (*model.CafeProfile, error
 		&c.PromoTitle,
 		&c.PromoDescription,
 		&c.PromoImageURL,
+		&c.WifiSSID,
+		&c.WifiPassword,
 		&c.MenuVersion,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {

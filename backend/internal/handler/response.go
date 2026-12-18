@@ -3,6 +3,8 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -25,7 +27,15 @@ func WriteError(w http.ResponseWriter, status int, message string) {
 func DecodeJSON(r *http.Request, dst any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
-	return dec.Decode(dst)
+	if err := dec.Decode(dst); err != nil {
+		log.Printf("[JSON decode error] %s %s: %v", r.Method, r.URL.Path, err)
+		return err
+	}
+	return nil
+}
+
+func WriteJSONDecodeError(w http.ResponseWriter, err error) {
+	WriteError(w, http.StatusBadRequest, fmt.Sprintf("format JSON tidak valid (%s)", err.Error()))
 }
 
 func Slugify(raw string) string {

@@ -48,7 +48,7 @@ func (h *OwnerCategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	var req createCategoryRequest
 	if err := DecodeJSON(r, &req); err != nil {
-		WriteError(w, http.StatusBadRequest, "format JSON tidak valid")
+		WriteJSONDecodeError(w, err)
 		return
 	}
 
@@ -91,7 +91,7 @@ func (h *OwnerCategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	var req updateCategoryRequest
 	if err := DecodeJSON(r, &req); err != nil {
-		WriteError(w, http.StatusBadRequest, "format JSON tidak valid")
+		WriteJSONDecodeError(w, err)
 		return
 	}
 

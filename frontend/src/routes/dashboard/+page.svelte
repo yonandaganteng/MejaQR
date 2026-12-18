@@ -42,8 +42,10 @@
 		AnalyticsSummary,
 		CafeProfile,
 		Category,
+		DayKey,
 		InternalReview,
-		MenuItem
+		MenuItem,
+		OperatingHours
 	} from '#lib/api/types';
 	import QrGeneratorCard from '#lib/components/dashboard/QrGeneratorCard.svelte';
 	import SoldOutSwitch from '#lib/components/dashboard/SoldOutSwitch.svelte';
@@ -95,8 +97,14 @@
 	let settingLogo = $state('');
 	let settingWa = $state('');
 	let settingInstagram = $state('');
+	const DAY_KEYS: DayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
 	let settingMaps = $state('');
 	let settingReview = $state('');
+	let settingOpenTime = $state('08:00');
+	let settingCloseTime = $state('22:00');
+	let settingWifiSsid = $state('');
+	let settingWifiPassword = $state('');
 	let settingForceClosed = $state(false);
 	let settingPromoActive = $state(false);
 	let settingPromoTitle = $state('');
@@ -127,6 +135,14 @@
 		settingInstagram = c.instagram_url;
 		settingMaps = c.google_maps_url;
 		settingReview = c.google_review_url;
+		const firstOpenDay =
+			DAY_KEYS.map((k) => c.operating_hours?.[k]).find(
+				(d) => d && !d.closed && d.open && d.close
+			) ?? c.operating_hours?.mon;
+		settingOpenTime = firstOpenDay?.open || '08:00';
+		settingCloseTime = firstOpenDay?.close || '22:00';
+		settingWifiSsid = c.wifi_ssid ?? '';
+		settingWifiPassword = c.wifi_password ?? '';
 		settingForceClosed = c.is_force_closed;
 		settingPromoActive = c.promo_active;
 		settingPromoTitle = c.promo_title;
@@ -368,12 +384,27 @@
 		actionError = '';
 		savingSettings = true;
 		try {
+			const openTime = settingOpenTime.trim() || '08:00';
+			const closeTime = settingCloseTime.trim() || '22:00';
+			const nextOperatingHours = DAY_KEYS.reduce((acc, day) => {
+				const prev = cafe?.operating_hours?.[day];
+				acc[day] = {
+					open: openTime,
+					close: closeTime,
+					closed: prev?.closed ?? false
+				};
+				return acc;
+			}, {} as OperatingHours);
+
 			const updated = await updateOwnerCafe({
 				name: settingName.trim() || cafe.name,
 				description: settingDesc.trim(),
 				logo_url: settingLogo.trim(),
 				google_maps_url: settingMaps.trim(),
 				google_review_url: settingReview.trim(),
+				operating_hours: nextOperatingHours,
+				wifi_ssid: settingWifiSsid.trim(),
+				wifi_password: settingWifiPassword.trim(),
 				is_force_closed: settingForceClosed
 			});
 			cafe = updated;
@@ -994,13 +1025,17 @@
 								{/if}
 							</div>
 
+							<p class="text-[11px] font-medium text-ink-muted">
+								Rasio 16:9 · Rekomendasi 1200×675 px (maks 2 MB)
+							</p>
+
 							{#if settingPromoImage}
 								<img
 									src={resolveMediaUrl(settingPromoImage)}
-									alt="Banner promo"
-									width="640"
-									height="360"
-									class="aspect-[16/9] max-h-40 w-full rounded-2xl object-cover"
+									alt="Preview banner promo"
+									width="320"
+									height="180"
+									class="aspect-video w-full max-w-56 rounded-xl object-cover shadow-card"
 								/>
 							{/if}
 						</div>
@@ -1125,6 +1160,62 @@
 								bind:value={settingReview}
 								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-xs font-medium text-ink-primary focus:border-action-primary"
 							/>
+						</div>
+
+						<div class="grid grid-cols-2 gap-3 sm:gap-4">
+							<div class="flex flex-col gap-1.5">
+								<label for="set-open-time" class="block text-xs font-bold text-ink-secondary">
+									Jam Buka
+								</label>
+								<input
+									id="set-open-time"
+									type="time"
+									required
+									bind:value={settingOpenTime}
+									class="motion-micro h-11 w-full min-w-0 rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary tabular-nums focus:border-action-primary"
+								/>
+							</div>
+
+							<div class="flex flex-col gap-1.5">
+								<label for="set-close-time" class="block text-xs font-bold text-ink-secondary">
+									Jam Tutup
+								</label>
+								<input
+									id="set-close-time"
+									type="time"
+									required
+									bind:value={settingCloseTime}
+									class="motion-micro h-11 w-full min-w-0 rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary tabular-nums focus:border-action-primary"
+								/>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-3 sm:gap-4">
+							<div class="flex flex-col gap-1.5">
+								<label for="set-wifi-ssid" class="block text-xs font-bold text-ink-secondary">
+									Nama Wi-Fi (SSID)
+								</label>
+								<input
+									id="set-wifi-ssid"
+									type="text"
+									bind:value={settingWifiSsid}
+									placeholder="KopiSenja-Guest"
+									class="motion-micro h-11 w-full min-w-0 rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
+								/>
+							</div>
+
+							<div class="flex flex-col gap-1.5">
+								<label for="set-wifi-pass" class="block text-xs font-bold text-ink-secondary">
+									Password Wi-Fi
+								</label>
+								<input
+									id="set-wifi-pass"
+									type="text"
+									bind:value={settingWifiPassword}
+									placeholder="ngopisore123"
+									class="motion-micro h-11 w-full min-w-0 rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
+								/>
+							</div>
 						</div>
 
 						<label
