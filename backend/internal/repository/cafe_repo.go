@@ -1,0 +1,257 @@
+package repository
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mejaqr/backend/internal/model"
+)
+
+var ErrNotFound = errors.New("not found")
+
+type CafeRepository struct {
+	pool *pgxpool.Pool
+}
+
+func NewCafeRepository(pool *pgxpool.Pool) *CafeRepository {
+	return &CafeRepository{pool: pool}
+}
+
+func (r *CafeRepository) GetBySlug(ctx context.Context, slug string) (*model.CafeProfile, error) {
+	const q = `
+		SELECT id::text, slug, name, description, logo_url, whatsapp_number,
+		       google_maps_url, google_review_url, google_rating::float8, google_review_count,
+		       operating_hours, timezone, is_force_closed, menu_version
+		FROM cafes
+		WHERE slug = $1 AND is_active = TRUE
+	`
+	return r.scanCafeProfile(r.pool.QueryRow(ctx, q, slug))
+}
+
+func (r *CafeRepository) GetIDBySlug(ctx context.Context, slug string) (string, error) {
+	const q = `SELECT id::text FROM cafes WHERE slug = $1 AND is_active = TRUE`
+	var id string
+	err := r.pool.QueryRow(ctx, q, slug).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+
+func (r *CafeRepository) GetByID(ctx context.Context, id string) (*model.CafeProfile, error) {
+	const q = `
+		SELECT id::text, slug, name, description, logo_url, whatsapp_number,
+		       google_maps_url, google_review_url, google_rating::float8, google_review_count,
+		       operating_hours, timezone, is_force_closed, menu_version
+		FROM cafes
+		WHERE id = $1::uuid AND is_active = TRUE
+	`
+	return r.scanCafeProfile(r.pool.QueryRow(ctx, q, id))
+}
+
+func (r *CafeRepository) GetAuthByEmail(ctx context.Context, email string) (*model.CafeAuthRecord, error) {
+	const q = `
+		SELECT id::text, slug, name, description, logo_url, whatsapp_number,
+		       google_maps_url, google_review_url, google_rating::float8, google_review_count,
+		       operating_hours, timezone, is_force_closed, menu_version,
+		       owner_email, password_hash, is_active
+		FROM cafes
+		WHERE LOWER(owner_email) = LOWER($1)
+	`
+	var rec model.CafeAuthRecord
+	var hoursBytes []byte
+	err := r.pool.QueryRow(ctx, q, email).Scan(
+		&rec.Cafe.ID,
+		&rec.Cafe.Slug,
+		&rec.Cafe.Name,
+		&rec.Cafe.Description,
+		&rec.Cafe.LogoURL,
+		&rec.Cafe.WhatsappNumber,
+		&rec.Cafe.GoogleMapsURL,
+		&rec.Cafe.GoogleReviewURL,
+		&rec.Cafe.GoogleRating,
+		&rec.Cafe.GoogleReviewCount,
+		&hoursBytes,
+		&rec.Cafe.Timezone,
+		&rec.Cafe.IsForceClosed,
+		&rec.Cafe.MenuVersion,
+		&rec.OwnerEmail,
+		&rec.PasswordHash,
+		&rec.IsActive,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(hoursBytes, &rec.Cafe.OperatingHours); err != nil {
+		rec.Cafe.OperatingHours = model.DefaultOperatingHours()
+	}
+	return &rec, nil
+}
+
+type CreateCafeParams struct {
+	Slug           string
+	Name           string
+	WhatsappNumber string
+	OwnerEmail     string
+	PasswordHash   string
+}
+
+func (r *CafeRepository) CreateWithDefaultCategories(ctx context.Context, p CreateCafeParams) (*model.CafeProfile, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	hoursJSON, err := json.Marshal(model.DefaultOperatingHours())
+	if err != nil {
+		return nil, err
+	}
+
+	const insertCafe = `
+		INSERT INTO cafes (slug, name, whatsapp_number, operating_hours, owner_email, password_hash)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id::text, slug, name, description, logo_url, whatsapp_number,
+		          google_maps_url, google_review_url, google_rating::float8, google_review_count,
+		          operating_hours, timezone, is_force_closed, menu_version
+	`
+	cafe, err := r.scanCafeProfile(tx.QueryRow(ctx, insertCafe,
+		p.Slug, p.Name, p.WhatsappNumber, hoursJSON, p.OwnerEmail, p.PasswordHash,
+	))
+	if err != nil {
+		return nil, err
+	}
+
+	const insertCat = `
+		INSERT INTO categories (cafe_id, name, slug, sort_order)
+		VALUES ($1::uuid, $2, $3, $4)
+	`
+	defaults := []struct {
+		name string
+		slug string
+		ord  int
+	}{
+		{"Kopi", "kopi", 1},
+		{"Non-Kopi", "non-kopi", 2},
+		{"Makanan", "makanan", 3},
+	}
+	for _, cat := range defaults {
+		if _, err := tx.Exec(ctx, insertCat, cafe.ID, cat.name, cat.slug, cat.ord); err != nil {
+			return nil, fmt.Errorf("seed default category: %w", err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return cafe, nil
+}
+
+type UpdateCafeParams struct {
+	Name              *string
+	Description       *string
+	LogoURL           *string
+	WhatsappNumber    *string
+	GoogleMapsURL     *string
+	GoogleReviewURL   *string
+	GoogleRating      *float64
+	GoogleReviewCount *int
+	Timezone          *string
+	IsForceClosed     *bool
+	OperatingHours    *model.OperatingHours
+}
+
+func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafeParams) (*model.CafeProfile, error) {
+	var hoursBytes []byte
+	if p.OperatingHours != nil {
+		var err error
+		hoursBytes, err = json.Marshal(p.OperatingHours)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	const q = `
+		UPDATE cafes
+		SET name                = COALESCE($2, name),
+		    description         = COALESCE($3, description),
+		    logo_url            = COALESCE($4, logo_url),
+		    whatsapp_number     = COALESCE($5, whatsapp_number),
+		    google_maps_url     = COALESCE($6, google_maps_url),
+		    google_review_url   = COALESCE($7, google_review_url),
+		    google_rating       = COALESCE($8, google_rating),
+		    google_review_count = COALESCE($9, google_review_count),
+		    timezone            = COALESCE($10, timezone),
+		    is_force_closed     = COALESCE($11, is_force_closed),
+		    operating_hours     = COALESCE($12::jsonb, operating_hours),
+		    menu_version        = menu_version + 1
+		WHERE id = $1::uuid AND is_active = TRUE
+		RETURNING id::text, slug, name, description, logo_url, whatsapp_number,
+		          google_maps_url, google_review_url, google_rating::float8, google_review_count,
+		          operating_hours, timezone, is_force_closed, menu_version
+	`
+	var hoursParam any
+	if len(hoursBytes) > 0 {
+		hoursParam = string(hoursBytes)
+	}
+
+	return r.scanCafeProfile(r.pool.QueryRow(ctx, q,
+		cafeID,
+		p.Name,
+		p.Description,
+		p.LogoURL,
+		p.WhatsappNumber,
+		p.GoogleMapsURL,
+		p.GoogleReviewURL,
+		p.GoogleRating,
+		p.GoogleReviewCount,
+		p.Timezone,
+		p.IsForceClosed,
+		hoursParam,
+	))
+}
+
+func (r *CafeRepository) BumpMenuVersion(ctx context.Context, cafeID string) (int64, error) {
+	const q = `UPDATE cafes SET menu_version = menu_version + 1 WHERE id = $1::uuid RETURNING menu_version`
+	var version int64
+	err := r.pool.QueryRow(ctx, q, cafeID).Scan(&version)
+	return version, err
+}
+
+func (r *CafeRepository) scanCafeProfile(row pgx.Row) (*model.CafeProfile, error) {
+	var c model.CafeProfile
+	var hoursBytes []byte
+	err := row.Scan(
+		&c.ID,
+		&c.Slug,
+		&c.Name,
+		&c.Description,
+		&c.LogoURL,
+		&c.WhatsappNumber,
+		&c.GoogleMapsURL,
+		&c.GoogleReviewURL,
+		&c.GoogleRating,
+		&c.GoogleReviewCount,
+		&hoursBytes,
+		&c.Timezone,
+		&c.IsForceClosed,
+		&c.MenuVersion,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(hoursBytes, &c.OperatingHours); err != nil {
+		c.OperatingHours = model.DefaultOperatingHours()
+	}
+	return &c, nil
+}

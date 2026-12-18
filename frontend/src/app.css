@@ -1,0 +1,280 @@
+@import 'tailwindcss';
+
+:root {
+	color-scheme: light;
+
+	/* Surface tokens (warm latte / cozy artisan cafe palette) */
+	--color-surface-page: #FBF7F2;
+	--color-surface-card: #FFFFFF;
+	--color-surface-subtle: #F3EAE0;
+	--color-surface-subtle-hover: #EAE0D4;
+	--color-surface-featured: #F3EAE0;
+	--color-surface-soldout: #F6EFE7;
+	--color-surface-ink: #3A2618;
+	--color-surface-ink-hover: #4B3221;
+	--color-surface-ink-active: #2E1D12;
+	--color-surface-scrim: rgba(58, 38, 24, 0.46);
+
+	/* Text tokens */
+	--color-ink-primary: #3A2618;
+	--color-ink-secondary: #6E5340;
+	--color-ink-muted: #7B614E;
+	--color-ink-on-dark: #FBF7F2;
+	--color-ink-on-dark-muted: #E3D6C8;
+
+	/* Border tokens (soft milk-chocolate hairlines) */
+	--color-border-hairline: #E6D9CC;
+	--color-border-strong: #D5C3B2;
+	--color-border-featured: #D8BFA8;
+
+	/* Intent & action tokens */
+	--color-action-primary: #7C4D2B;
+	--color-action-primary-hover: #633C20;
+	--color-action-accent: #7C4D2B;
+	--color-action-accent-hover: #633C20;
+	--color-action-accent-soft: #F3EAE0;
+	--color-action-accent-ink: #5E391F;
+	--color-action-whatsapp: #1E7E50;
+	--color-action-whatsapp-hover: #176540;
+	--color-action-destructive: #B53D32;
+	--color-action-destructive-hover: #962E25;
+
+	/* Semantic feedback & status tokens */
+	--color-status-open-bg: #1E7E50;
+	--color-status-open-soft: #EDF7F1;
+	--color-status-open-ink: #155B39;
+	--color-status-open-border: #C3E3D0;
+	--color-status-closed-bg: #B53D32;
+	--color-status-closed-soft: #FDF1F0;
+	--color-status-closed-ink: #8B2A21;
+	--color-status-closed-border: #EBC5C1;
+	--color-status-warn-soft: #F3EAE0;
+	--color-status-warn-ink: #6E5340;
+	--color-status-warn-border: #E6D9CC;
+
+	/* Rating & icon tokens */
+	--color-star-filled: #C87D32;
+	--color-star-empty: #DDD0C3;
+
+	/* Typography tokens */
+	--font-sans:
+		'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+		sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+	/* Soft diffused warm-brown elevation & Focus tokens */
+	--shadow-card: 0 8px 24px -6px rgba(58, 38, 24, 0.08), 0 2px 6px -2px rgba(58, 38, 24, 0.04);
+	--shadow-raised: 0 12px 28px -6px rgba(58, 38, 24, 0.12), 0 4px 10px -4px rgba(58, 38, 24, 0.06);
+	--shadow-floating: 0 18px 36px -10px rgba(58, 38, 24, 0.22), 0 6px 16px -6px rgba(58, 38, 24, 0.10);
+	--shadow-focus-ring: 0 0 0 2px #FBF7F2, 0 0 0 4px #7C4D2B;
+
+	/* Smooth spring-like motion tokens */
+	--duration-instant: 0ms;
+	--duration-fast: 200ms;
+	--duration-base: 200ms;
+	--duration-moderate: 260ms;
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-in: cubic-bezier(0.4, 0, 1, 1);
+	--ease-in-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+	/* Meniscus Liquid Tab Bar tokens */
+	--color-meniscus-plate-hi: #FFFFFF;
+	--color-meniscus-plate-lo: #F3EAE0;
+	--color-meniscus-rim: #E6D9CC;
+	--color-meniscus-bead: #7C4D2B;
+	--color-meniscus-bead-lo: #633C20;
+	--color-meniscus-shadow: rgba(58, 38, 24, 0.14);
+	--shadow-meniscus: 0 10px 22px rgba(58, 38, 24, 0.14);
+	--size-meniscus-max-w: 460px;
+	--size-meniscus-height: 76px;
+}
+
+@theme {
+	--color-surface-page: var(--color-surface-page);
+	--color-surface-card: var(--color-surface-card);
+	--color-surface-subtle: var(--color-surface-subtle);
+	--color-surface-subtle-hover: var(--color-surface-subtle-hover);
+	--color-surface-featured: var(--color-surface-featured);
+	--color-surface-soldout: var(--color-surface-soldout);
+	--color-surface-ink: var(--color-surface-ink);
+	--color-surface-ink-hover: var(--color-surface-ink-hover);
+	--color-surface-ink-active: var(--color-surface-ink-active);
+	--color-surface-scrim: var(--color-surface-scrim);
+
+	--color-ink-primary: var(--color-ink-primary);
+	--color-ink-secondary: var(--color-ink-secondary);
+	--color-ink-muted: var(--color-ink-muted);
+	--color-ink-on-dark: var(--color-ink-on-dark);
+	--color-ink-on-dark-muted: var(--color-ink-on-dark-muted);
+
+	--color-border-hairline: var(--color-border-hairline);
+	--color-border-strong: var(--color-border-strong);
+	--color-border-featured: var(--color-border-featured);
+
+	--color-action-primary: var(--color-action-primary);
+	--color-action-primary-hover: var(--color-action-primary-hover);
+	--color-action-accent: var(--color-action-accent);
+	--color-action-accent-hover: var(--color-action-accent-hover);
+	--color-action-accent-soft: var(--color-action-accent-soft);
+	--color-action-accent-ink: var(--color-action-accent-ink);
+	--color-action-whatsapp: var(--color-action-whatsapp);
+	--color-action-whatsapp-hover: var(--color-action-whatsapp-hover);
+	--color-action-destructive: var(--color-action-destructive);
+	--color-action-destructive-hover: var(--color-action-destructive-hover);
+
+	--color-status-open-bg: var(--color-status-open-bg);
+	--color-status-open-soft: var(--color-status-open-soft);
+	--color-status-open-ink: var(--color-status-open-ink);
+	--color-status-open-border: var(--color-status-open-border);
+	--color-status-closed-bg: var(--color-status-closed-bg);
+	--color-status-closed-soft: var(--color-status-closed-soft);
+	--color-status-closed-ink: var(--color-status-closed-ink);
+	--color-status-closed-border: var(--color-status-closed-border);
+	--color-status-warn-soft: var(--color-status-warn-soft);
+	--color-status-warn-ink: var(--color-status-warn-ink);
+	--color-status-warn-border: var(--color-status-warn-border);
+
+	--color-star-filled: var(--color-star-filled);
+	--color-star-empty: var(--color-star-empty);
+
+	--shadow-card: var(--shadow-card);
+	--shadow-raised: var(--shadow-raised);
+	--shadow-floating: var(--shadow-floating);
+	--shadow-focus-ring: var(--shadow-focus-ring);
+}
+
+@layer base {
+	html {
+		font-family: var(--font-sans);
+		-webkit-tap-highlight-color: transparent;
+		scroll-behavior: smooth;
+	}
+
+	body {
+		background-color: var(--color-surface-page);
+		color: var(--color-ink-primary);
+	}
+
+	::selection {
+		background-color: var(--color-action-accent-soft);
+		color: var(--color-ink-primary);
+	}
+
+	:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus-ring);
+	}
+}
+
+.tabular-nums {
+	font-variant-numeric: tabular-nums;
+}
+
+.font-mono-token {
+	font-family: var(--font-mono);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+	display: none;
+}
+
+.no-scrollbar {
+	-ms-overflow-style: none;
+	scrollbar-width: none;
+}
+
+.display-title {
+	font-size: 2.5rem;
+	line-height: 1.08;
+	letter-spacing: -0.025em;
+	font-weight: 800;
+}
+
+.bg-latte-panel {
+	background: linear-gradient(
+		145deg,
+		color-mix(in srgb, var(--color-action-primary) 13%, var(--color-surface-card)) 0%,
+		var(--color-surface-featured) 52%,
+		var(--color-surface-page) 100%
+	);
+}
+
+.meniscus-shell {
+	width: 100%;
+	max-width: var(--size-meniscus-max-w);
+	height: var(--size-meniscus-height);
+	filter: drop-shadow(var(--shadow-meniscus));
+	touch-action: none;
+}
+
+.meniscus-icon-slot {
+	transition-property: color;
+	transition-duration: var(--duration-fast);
+	transition-timing-function: var(--ease-out);
+}
+
+.meniscus-tab-btn:focus,
+.meniscus-tab-btn:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+
+.meniscus-tab-btn:focus-visible .meniscus-tab-label {
+	box-shadow: var(--shadow-focus-ring);
+}
+
+@keyframes sheet-slide-up {
+	from {
+		opacity: 0;
+		transform: translateY(1rem);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes scrim-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+.animate-sheet-in {
+	animation: sheet-slide-up var(--duration-moderate) var(--ease-out) both;
+}
+
+.animate-scrim-in {
+	animation: scrim-fade-in var(--duration-base) var(--ease-out) both;
+}
+
+.motion-micro {
+	transition-property: color, background-color, border-color, transform, opacity, box-shadow;
+	transition-duration: var(--duration-fast);
+	transition-timing-function: var(--ease-out);
+}
+
+.motion-base {
+	transition-property: color, background-color, border-color, transform, opacity, box-shadow;
+	transition-duration: var(--duration-base);
+	transition-timing-function: var(--ease-in-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+
+	.animate-sheet-in,
+	.animate-scrim-in {
+		animation: scrim-fade-in var(--duration-instant) var(--ease-out) both;
+	}
+
+	.motion-micro,
+	.motion-base {
+		transition-duration: var(--duration-instant);
+	}
+}
