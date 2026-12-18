@@ -41,9 +41,13 @@ func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 	kind := r.FormValue("type")
 	subDir := "menu"
 	maxWidth := 800
-	if kind == "logo" {
+	switch kind {
+	case "logo":
 		subDir = "cafes"
 		maxWidth = 400
+	case "promo":
+		subDir = "promo"
+		maxWidth = 1200
 	}
 
 	result, err := service.ProcessAndSaveWebP(file, h.uploadRoot, subDir, maxWidth)

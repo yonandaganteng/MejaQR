@@ -31,7 +31,7 @@
 	async function handleInternalReviewSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!comment.trim()) {
-			formError = 'Tuliskan sedikit masukan agar kami bisa segera menindaklanjuti.';
+			formError = 'Tulis singkat aja ya biar bisa langsung kami beresin.';
 			return;
 		}
 
@@ -50,7 +50,7 @@
 			customerContact = '';
 		} catch (err) {
 			formError =
-				err instanceof ApiError ? err.message : 'Gagal mengirim masukan. Coba beberapa saat lagi.';
+				err instanceof ApiError ? err.message : 'Belum kekirim nih. Coba sebentar lagi ya.';
 		} finally {
 			submitting = false;
 		}
@@ -59,21 +59,18 @@
 
 <section
 	aria-label="Quick Review"
-	class="rounded-2xl border border-border-hairline bg-surface-card p-5 shadow-card"
+	class="rounded-3xl bg-surface-card p-5 shadow-card sm:p-6"
 >
 	<div class="flex flex-col items-start text-left">
-		<p class="text-xs font-extrabold uppercase tracking-wider text-action-accent">
-			Ulasan Singkat
-		</p>
-		<h2 class="mt-1 text-lg font-extrabold text-ink-primary">
-			Bagaimana pengalamanmu hari ini?
+		<h2 class="text-lg font-extrabold text-ink-primary">
+			Gimana mampirnya hari ini?
 		</h2>
-		<p class="mt-1 max-w-[65ch] text-xs leading-relaxed text-ink-secondary">
-			Ketuk bintang di bawah untuk memberi penilaian langsung.
+		<p class="mt-1.5 max-w-[65ch] text-xs leading-relaxed text-ink-secondary">
+			Ketuk bintangnya, nggak sampai 10 detik.
 		</p>
 
-		<!-- 5-Star Selector (48x48px touch targets) -->
-		<div class="mt-4 flex w-full items-center justify-between gap-2 sm:justify-start sm:gap-3">
+		<!-- 5-Star Selector (44-48px touch targets) -->
+		<div class="mt-5 flex w-full items-center justify-between gap-1.5 sm:justify-start sm:gap-3">
 			{#each [1, 2, 3, 4, 5] as star (star)}
 				<button
 					type="button"
@@ -82,10 +79,10 @@
 					onmouseenter={() => (hoverRating = star)}
 					onmouseleave={() => (hoverRating = 0)}
 					onclick={() => chooseRating(star)}
-					class={`motion-micro flex h-12 w-12 items-center justify-center rounded-full border active:scale-95 ${
+					class={`motion-micro flex h-11 w-11 items-center justify-center rounded-full active:scale-95 sm:h-12 sm:w-12 ${
 						selectedRating === star
-							? 'border-border-featured bg-surface-featured shadow-card'
-							: 'border-border-hairline bg-surface-card shadow-card hover:bg-surface-subtle'
+							? 'bg-surface-featured shadow-card'
+							: 'bg-surface-page hover:bg-surface-subtle'
 					}`}
 				>
 					<Star
@@ -103,17 +100,17 @@
 	<!-- Rating 4-5: Google Maps Review CTA -->
 	{#if isPositive}
 		<div
-			class="animate-sheet-in mt-5 rounded-2xl border border-status-open-border bg-status-open-soft p-4"
+			class="animate-sheet-in mt-6 rounded-2xl border border-status-open-border bg-status-open-soft p-4"
 			aria-live="polite"
 		>
 			<div class="flex items-start gap-2.5">
 				<CheckCircle2 class="mt-0.5 h-5 w-5 shrink-0 text-status-open-ink" />
 				<div>
 					<p class="text-sm font-bold text-status-open-ink">
-						Terima kasih atas {selectedRating} bintangnya!
+						Makasih banyak buat {selectedRating} bintangnya!
 					</p>
-					<p class="mt-1 text-xs leading-relaxed text-status-open-ink">
-						Bantu tim {cafe.name} dengan membagikan ulasan singkat di Google Maps.
+					<p class="mt-1 max-w-[65ch] text-xs leading-relaxed text-status-open-ink">
+						Kalau berkenan, bantu tinggalin ulasan singkat buat {cafe.name} di Google Maps ya.
 					</p>
 				</div>
 			</div>
@@ -126,9 +123,9 @@
 						event_type: 'review_redirect',
 						metadata: { rating: selectedRating }
 					})}
-				class="motion-micro mt-3.5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-action-whatsapp px-4 py-2.5 text-sm font-extrabold text-ink-on-dark shadow-card hover:bg-action-whatsapp-hover active:scale-[0.98]"
+				class="motion-micro mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-action-whatsapp px-4 py-2.5 text-sm font-extrabold text-ink-on-dark shadow-card hover:bg-action-whatsapp-hover active:scale-[0.98]"
 			>
-				<span>Tulis Ulasan di Google Maps</span>
+				<span>Ulas di Google Maps</span>
 				<ExternalLink class="h-4 w-4" />
 			</a>
 		</div>
@@ -138,17 +135,17 @@
 	{#if isNegative}
 		{#if submitted}
 			<div
-				class="animate-sheet-in mt-5 rounded-2xl border border-status-open-border bg-status-open-soft p-4"
+				class="animate-sheet-in mt-6 rounded-2xl border border-status-open-border bg-status-open-soft p-4"
 				aria-live="polite"
 			>
 				<div class="flex items-start gap-2.5">
 					<CheckCircle2 class="mt-0.5 h-5 w-5 shrink-0 text-status-open-ink" />
 					<div>
 						<p class="text-sm font-bold text-status-open-ink">
-							Masukanmu sudah diterima langsung oleh owner.
+							Udah masuk ke pemilik kafe.
 						</p>
 						<p class="mt-1 text-xs text-status-open-ink">
-							Terima kasih sudah membantu kami menjaga kualitas layanan.
+							Makasih ya udah mau kasih tau langsung.
 						</p>
 					</div>
 				</div>
@@ -156,29 +153,29 @@
 		{:else}
 			<form
 				onsubmit={handleInternalReviewSubmit}
-				class="animate-sheet-in mt-5 space-y-3 border-t border-border-hairline pt-4"
+				class="animate-sheet-in mt-6 space-y-4 border-t border-border-hairline pt-5"
 			>
 				<div>
 					<p class="text-sm font-bold text-ink-primary">
-						Maaf jika ada yang kurang berkenan
+						Ada masukan buat kami? Ceritain di sini.
 					</p>
-					<p class="text-xs text-ink-secondary">
-						Kirim masukan langsung ke tim internal kami agar segera diperbaiki.
+					<p class="mt-0.5 max-w-[65ch] text-xs leading-relaxed text-ink-secondary">
+						Pesan ini langsung dibaca pemilik kafe, jadi nggak usah sungkan.
 					</p>
 				</div>
 
 				<div>
-					<label for="review-comment" class="block text-xs font-bold text-ink-primary">
-						Masukan atau Saran *
+					<label for="review-comment" class="block text-xs font-bold text-ink-secondary">
+						Ceritain di sini *
 					</label>
 					<textarea
 						id="review-comment"
 						rows="3"
 						aria-invalid={Boolean(formError)}
 						bind:value={comment}
-						placeholder="Contoh: Minuman kurang dingin, meja belum sempat dilap..."
-						class={`mt-1.5 w-full rounded-xl border bg-surface-card px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-muted focus:border-ink-primary ${
-							formError ? 'border-action-destructive' : 'border-border-strong'
+						placeholder="Contoh: Kopinya kurang dingin, meja pojok belum sempat dilap..."
+						class={`motion-micro mt-1.5 w-full rounded-2xl border bg-surface-page px-4 py-3 text-sm text-ink-primary placeholder:text-ink-muted focus:border-action-primary ${
+							formError ? 'border-action-destructive' : 'border-border-hairline'
 						}`}
 					></textarea>
 					{#if formError}
@@ -192,7 +189,7 @@
 					{/if}
 				</div>
 
-				<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 					<div>
 						<label for="review-name" class="block text-xs font-semibold text-ink-secondary">
 							Nama (opsional)
@@ -202,7 +199,7 @@
 							type="text"
 							bind:value={customerName}
 							placeholder="Nama kamu"
-							class="mt-1 h-11 w-full rounded-xl border border-border-strong bg-surface-card px-3.5 text-sm text-ink-primary placeholder:text-ink-muted focus:border-ink-primary"
+							class="motion-micro mt-1 h-11 w-full rounded-2xl border border-border-hairline bg-surface-page px-4 text-sm text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
 						/>
 					</div>
 					<div>
@@ -214,7 +211,7 @@
 							type="text"
 							bind:value={customerContact}
 							placeholder="0812..."
-							class="mt-1 h-11 w-full rounded-xl border border-border-strong bg-surface-card px-3.5 text-sm text-ink-primary placeholder:text-ink-muted focus:border-ink-primary"
+							class="motion-micro mt-1 h-11 w-full rounded-2xl border border-border-hairline bg-surface-page px-4 text-sm text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
 						/>
 					</div>
 				</div>
@@ -226,7 +223,7 @@
 					class="motion-micro inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-action-primary px-4 py-3 text-sm font-bold text-ink-on-dark shadow-card hover:bg-action-primary-hover active:scale-[0.98]"
 				>
 					<Send class="h-4 w-4" />
-					<span>{submitting ? 'Mengirim...' : 'Kirim Masukan ke Kafe'}</span>
+					<span>{submitting ? 'Mengirim...' : 'Kirim ke Kafe'}</span>
 				</button>
 			</form>
 		{/if}

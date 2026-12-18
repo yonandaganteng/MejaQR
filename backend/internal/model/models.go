@@ -39,6 +39,7 @@ type CafeProfile struct {
 	Description       string         `json:"description"`
 	LogoURL           string         `json:"logo_url"`
 	WhatsappNumber    string         `json:"whatsapp_number"`
+	InstagramURL      string         `json:"instagram_url"`
 	GoogleMapsURL     string         `json:"google_maps_url"`
 	GoogleReviewURL   string         `json:"google_review_url"`
 	GoogleRating      float64        `json:"google_rating"`
@@ -48,6 +49,10 @@ type CafeProfile struct {
 	IsOpenNow         *bool          `json:"is_open_now,omitempty"`
 	TodayHours        string         `json:"today_hours,omitempty"`
 	OperatingHours    OperatingHours `json:"operating_hours"`
+	PromoActive       bool           `json:"promo_active"`
+	PromoTitle        string         `json:"promo_title"`
+	PromoDescription  string         `json:"promo_description"`
+	PromoImageURL     string         `json:"promo_image_url"`
 	MenuVersion       int64          `json:"menu_version"`
 }
 

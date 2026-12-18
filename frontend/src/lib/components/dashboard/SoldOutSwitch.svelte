@@ -16,10 +16,8 @@
 	aria-checked={soldOut}
 	aria-label={`Status ${itemName}: ${soldOut ? 'Sold Out, ketuk untuk aktifkan' : 'Tersedia, ketuk untuk tandai habis'}`}
 	onclick={onToggle}
-	class={`motion-base relative inline-flex h-12 w-28 shrink-0 cursor-pointer items-center rounded-full border-2 p-1 active:scale-[0.96] ${
-		soldOut
-			? 'border-status-closed-bg bg-status-closed-bg'
-			: 'border-status-open-bg bg-status-open-bg'
+	class={`motion-base relative inline-flex h-12 w-28 shrink-0 cursor-pointer items-center rounded-full p-1.5 shadow-card active:scale-[0.96] ${
+		soldOut ? 'bg-status-closed-bg' : 'bg-status-open-bg'
 	}`}
 >
 	<span
@@ -35,7 +33,7 @@
 	</span>
 	<span
 		class={`pointer-events-none absolute text-xs font-extrabold uppercase tracking-wide text-ink-on-dark ${
-			soldOut ? 'left-3.5' : 'right-3.5'
+			soldOut ? 'left-3.5' : 'right-4'
 		}`}
 	>
 		{soldOut ? 'Habis' : 'Ada'}

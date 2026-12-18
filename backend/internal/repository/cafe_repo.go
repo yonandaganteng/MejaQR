@@ -13,6 +13,13 @@ import (
 
 var ErrNotFound = errors.New("not found")
 
+const cafeProfileColumns = `
+	id::text, slug, name, description, logo_url, whatsapp_number, instagram_url,
+	google_maps_url, google_review_url, google_rating::float8, google_review_count,
+	operating_hours, timezone, is_force_closed,
+	promo_active, promo_title, promo_description, promo_image_url, menu_version
+`
+
 type CafeRepository struct {
 	pool *pgxpool.Pool
 }
@@ -22,13 +29,7 @@ func NewCafeRepository(pool *pgxpool.Pool) *CafeRepository {
 }
 
 func (r *CafeRepository) GetBySlug(ctx context.Context, slug string) (*model.CafeProfile, error) {
-	const q = `
-		SELECT id::text, slug, name, description, logo_url, whatsapp_number,
-		       google_maps_url, google_review_url, google_rating::float8, google_review_count,
-		       operating_hours, timezone, is_force_closed, menu_version
-		FROM cafes
-		WHERE slug = $1 AND is_active = TRUE
-	`
+	q := fmt.Sprintf(`SELECT %s FROM cafes WHERE slug = $1 AND is_active = TRUE`, cafeProfileColumns)
 	return r.scanCafeProfile(r.pool.QueryRow(ctx, q, slug))
 }
 
@@ -43,25 +44,17 @@ func (r *CafeRepository) GetIDBySlug(ctx context.Context, slug string) (string, 
 }
 
 func (r *CafeRepository) GetByID(ctx context.Context, id string) (*model.CafeProfile, error) {
-	const q = `
-		SELECT id::text, slug, name, description, logo_url, whatsapp_number,
-		       google_maps_url, google_review_url, google_rating::float8, google_review_count,
-		       operating_hours, timezone, is_force_closed, menu_version
-		FROM cafes
-		WHERE id = $1::uuid AND is_active = TRUE
-	`
+	q := fmt.Sprintf(`SELECT %s FROM cafes WHERE id = $1::uuid AND is_active = TRUE`, cafeProfileColumns)
 	return r.scanCafeProfile(r.pool.QueryRow(ctx, q, id))
 }
 
 func (r *CafeRepository) GetAuthByEmail(ctx context.Context, email string) (*model.CafeAuthRecord, error) {
-	const q = `
-		SELECT id::text, slug, name, description, logo_url, whatsapp_number,
-		       google_maps_url, google_review_url, google_rating::float8, google_review_count,
-		       operating_hours, timezone, is_force_closed, menu_version,
-		       owner_email, password_hash, is_active
+	q := fmt.Sprintf(`
+		SELECT %s, owner_email, password_hash, is_active
 		FROM cafes
 		WHERE LOWER(owner_email) = LOWER($1)
-	`
+	`, cafeProfileColumns)
+
 	var rec model.CafeAuthRecord
 	var hoursBytes []byte
 	err := r.pool.QueryRow(ctx, q, email).Scan(
@@ -71,6 +64,7 @@ func (r *CafeRepository) GetAuthByEmail(ctx context.Context, email string) (*mod
 		&rec.Cafe.Description,
 		&rec.Cafe.LogoURL,
 		&rec.Cafe.WhatsappNumber,
+		&rec.Cafe.InstagramURL,
 		&rec.Cafe.GoogleMapsURL,
 		&rec.Cafe.GoogleReviewURL,
 		&rec.Cafe.GoogleRating,
@@ -78,6 +72,10 @@ func (r *CafeRepository) GetAuthByEmail(ctx context.Context, email string) (*mod
 		&hoursBytes,
 		&rec.Cafe.Timezone,
 		&rec.Cafe.IsForceClosed,
+		&rec.Cafe.PromoActive,
+		&rec.Cafe.PromoTitle,
+		&rec.Cafe.PromoDescription,
+		&rec.Cafe.PromoImageURL,
 		&rec.Cafe.MenuVersion,
 		&rec.OwnerEmail,
 		&rec.PasswordHash,
@@ -115,13 +113,12 @@ func (r *CafeRepository) CreateWithDefaultCategories(ctx context.Context, p Crea
 		return nil, err
 	}
 
-	const insertCafe = `
+	insertCafe := fmt.Sprintf(`
 		INSERT INTO cafes (slug, name, whatsapp_number, operating_hours, owner_email, password_hash)
 		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id::text, slug, name, description, logo_url, whatsapp_number,
-		          google_maps_url, google_review_url, google_rating::float8, google_review_count,
-		          operating_hours, timezone, is_force_closed, menu_version
-	`
+		RETURNING %s
+	`, cafeProfileColumns)
+
 	cafe, err := r.scanCafeProfile(tx.QueryRow(ctx, insertCafe,
 		p.Slug, p.Name, p.WhatsappNumber, hoursJSON, p.OwnerEmail, p.PasswordHash,
 	))
@@ -159,6 +156,7 @@ type UpdateCafeParams struct {
 	Description       *string
 	LogoURL           *string
 	WhatsappNumber    *string
+	InstagramURL      *string
 	GoogleMapsURL     *string
 	GoogleReviewURL   *string
 	GoogleRating      *float64
@@ -166,6 +164,10 @@ type UpdateCafeParams struct {
 	Timezone          *string
 	IsForceClosed     *bool
 	OperatingHours    *model.OperatingHours
+	PromoActive       *bool
+	PromoTitle        *string
+	PromoDescription  *string
+	PromoImageURL     *string
 }
 
 func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafeParams) (*model.CafeProfile, error) {
@@ -178,25 +180,29 @@ func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafe
 		}
 	}
 
-	const q = `
+	q := fmt.Sprintf(`
 		UPDATE cafes
 		SET name                = COALESCE($2, name),
 		    description         = COALESCE($3, description),
 		    logo_url            = COALESCE($4, logo_url),
 		    whatsapp_number     = COALESCE($5, whatsapp_number),
-		    google_maps_url     = COALESCE($6, google_maps_url),
-		    google_review_url   = COALESCE($7, google_review_url),
-		    google_rating       = COALESCE($8, google_rating),
-		    google_review_count = COALESCE($9, google_review_count),
-		    timezone            = COALESCE($10, timezone),
-		    is_force_closed     = COALESCE($11, is_force_closed),
-		    operating_hours     = COALESCE($12::jsonb, operating_hours),
+		    instagram_url       = COALESCE($6, instagram_url),
+		    google_maps_url     = COALESCE($7, google_maps_url),
+		    google_review_url   = COALESCE($8, google_review_url),
+		    google_rating       = COALESCE($9, google_rating),
+		    google_review_count = COALESCE($10, google_review_count),
+		    timezone            = COALESCE($11, timezone),
+		    is_force_closed     = COALESCE($12, is_force_closed),
+		    operating_hours     = COALESCE($13::jsonb, operating_hours),
+		    promo_active        = COALESCE($14, promo_active),
+		    promo_title         = COALESCE($15, promo_title),
+		    promo_description   = COALESCE($16, promo_description),
+		    promo_image_url     = COALESCE($17, promo_image_url),
 		    menu_version        = menu_version + 1
 		WHERE id = $1::uuid AND is_active = TRUE
-		RETURNING id::text, slug, name, description, logo_url, whatsapp_number,
-		          google_maps_url, google_review_url, google_rating::float8, google_review_count,
-		          operating_hours, timezone, is_force_closed, menu_version
-	`
+		RETURNING %s
+	`, cafeProfileColumns)
+
 	var hoursParam any
 	if len(hoursBytes) > 0 {
 		hoursParam = string(hoursBytes)
@@ -208,6 +214,7 @@ func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafe
 		p.Description,
 		p.LogoURL,
 		p.WhatsappNumber,
+		p.InstagramURL,
 		p.GoogleMapsURL,
 		p.GoogleReviewURL,
 		p.GoogleRating,
@@ -215,6 +222,10 @@ func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafe
 		p.Timezone,
 		p.IsForceClosed,
 		hoursParam,
+		p.PromoActive,
+		p.PromoTitle,
+		p.PromoDescription,
+		p.PromoImageURL,
 	))
 }
 
@@ -235,6 +246,7 @@ func (r *CafeRepository) scanCafeProfile(row pgx.Row) (*model.CafeProfile, error
 		&c.Description,
 		&c.LogoURL,
 		&c.WhatsappNumber,
+		&c.InstagramURL,
 		&c.GoogleMapsURL,
 		&c.GoogleReviewURL,
 		&c.GoogleRating,
@@ -242,6 +254,10 @@ func (r *CafeRepository) scanCafeProfile(row pgx.Row) (*model.CafeProfile, error
 		&hoursBytes,
 		&c.Timezone,
 		&c.IsForceClosed,
+		&c.PromoActive,
+		&c.PromoTitle,
+		&c.PromoDescription,
+		&c.PromoImageURL,
 		&c.MenuVersion,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {

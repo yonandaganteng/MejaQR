@@ -291,7 +291,7 @@
 
 <nav
 	aria-label={ariaLabel}
-	class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+	class="pointer-events-none fixed bottom-4 left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-[460px] -translate-x-1/2 pb-[env(safe-area-inset-bottom)]"
 >
 	<div
 		bind:this={trackEl}

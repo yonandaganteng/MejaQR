@@ -94,12 +94,20 @@
 	let settingDesc = $state('');
 	let settingLogo = $state('');
 	let settingWa = $state('');
+	let settingInstagram = $state('');
 	let settingMaps = $state('');
 	let settingReview = $state('');
 	let settingForceClosed = $state(false);
+	let settingPromoActive = $state(false);
+	let settingPromoTitle = $state('');
+	let settingPromoDesc = $state('');
+	let settingPromoImage = $state('');
 	let uploadingLogo = $state(false);
+	let uploadingPromo = $state(false);
 	let savingSettings = $state(false);
 	let settingsSaved = $state(false);
+	let savingPromo = $state(false);
+	let promoSaved = $state(false);
 
 	const imageChoices: ListboxOption[] = [
 		{ label: 'Preset: Es Kopi Susu', value: '/images/menu/iced-coffee.svg' },
@@ -116,9 +124,14 @@
 		settingDesc = c.description;
 		settingLogo = c.logo_url;
 		settingWa = c.whatsapp_number;
+		settingInstagram = c.instagram_url;
 		settingMaps = c.google_maps_url;
 		settingReview = c.google_review_url;
 		settingForceClosed = c.is_force_closed;
+		settingPromoActive = c.promo_active;
+		settingPromoTitle = c.promo_title;
+		settingPromoDesc = c.promo_description;
+		settingPromoImage = c.promo_image_url;
 	}
 
 	async function loadDashboard() {
@@ -241,6 +254,24 @@
 		}
 	}
 
+	async function handlePromoImageFile(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		actionError = '';
+		uploadingPromo = true;
+		try {
+			const uploaded = await uploadOwnerImage(file, 'promo');
+			settingPromoImage = uploaded.image_url;
+		} catch (err) {
+			actionError = err instanceof ApiError ? err.message : 'Gagal mengunggah banner promo.';
+		} finally {
+			uploadingPromo = false;
+			input.value = '';
+		}
+	}
+
 	async function handleAddMenuItem(e: SubmitEvent) {
 		e.preventDefault();
 		const parsedPrice = Number.parseInt(newItemPrice, 10);
@@ -341,7 +372,6 @@
 				name: settingName.trim() || cafe.name,
 				description: settingDesc.trim(),
 				logo_url: settingLogo.trim(),
-				whatsapp_number: settingWa.trim(),
 				google_maps_url: settingMaps.trim(),
 				google_review_url: settingReview.trim(),
 				is_force_closed: settingForceClosed
@@ -357,6 +387,33 @@
 		}
 	}
 
+	async function handleSavePromoAndReservation(e: SubmitEvent) {
+		e.preventDefault();
+		if (!cafe) return;
+
+		actionError = '';
+		savingPromo = true;
+		try {
+			const updated = await updateOwnerCafe({
+				whatsapp_number: settingWa.trim(),
+				instagram_url: settingInstagram.trim(),
+				promo_active: settingPromoActive,
+				promo_title: settingPromoTitle.trim(),
+				promo_description: settingPromoDesc.trim(),
+				promo_image_url: settingPromoImage.trim()
+			});
+			cafe = updated;
+			syncSettingsForm(updated);
+			promoSaved = true;
+			setTimeout(() => (promoSaved = false), 2000);
+		} catch (err) {
+			actionError =
+				err instanceof ApiError ? err.message : 'Gagal menyimpan promo dan reservasi.';
+		} finally {
+			savingPromo = false;
+		}
+	}
+
 	async function handleLogout() {
 		await logoutOwner();
 		await goto('/login');
@@ -369,18 +426,15 @@
 
 {#if loadingInitial}
 	<main class="flex min-h-screen items-center justify-center px-4">
-		<div class="w-full max-w-sm rounded-3xl border border-border-hairline bg-surface-card p-6 text-center shadow-card">
-			<p class="text-sm font-bold text-ink-primary">Memuat dashboard kafe...</p>
-			<p class="mt-1 text-xs text-ink-muted">Menghubungkan ke server API MejaQR</p>
-		</div>
+		<p class="text-sm font-bold text-ink-secondary">Memuat...</p>
 	</main>
 {:else if loadError || !cafe}
 	<main class="flex min-h-screen items-center justify-center px-4">
-		<div class="w-full max-w-sm rounded-3xl border border-border-hairline bg-surface-card p-6 text-center shadow-card">
-			<AlertCircle class="mx-auto h-8 w-8 text-action-destructive" />
-			<h1 class="mt-3 text-lg font-extrabold text-ink-primary">Gagal Memuat Dashboard</h1>
-			<p class="mt-1 text-xs text-ink-secondary">{loadError}</p>
-			<div class="mt-5 flex flex-col gap-2">
+		<div class="w-full max-w-sm rounded-3xl bg-surface-card p-8 text-center shadow-card">
+			<AlertCircle class="mx-auto h-7 w-7 text-action-destructive" />
+			<h1 class="mt-3 text-base font-extrabold text-ink-primary">Gagal memuat</h1>
+			<p class="mt-1.5 text-xs text-ink-secondary">{loadError}</p>
+			<div class="mt-6 flex flex-col gap-2">
 				<button
 					type="button"
 					onclick={loadDashboard}
@@ -391,59 +445,55 @@
 				</button>
 				<a
 					href="/login"
-					class="motion-micro inline-flex min-h-11 items-center justify-center rounded-full border border-border-hairline bg-surface-card px-4 py-2.5 text-xs font-bold text-ink-primary hover:bg-surface-subtle"
+					class="motion-micro inline-flex min-h-11 items-center justify-center rounded-full bg-surface-subtle px-4 py-2.5 text-xs font-bold text-ink-primary hover:bg-surface-subtle-hover"
 				>
-					Ke Halaman Login
+					Login
 				</a>
 			</div>
 		</div>
 	</main>
 {:else}
-	<div class="min-h-screen pb-32">
+	<div class="min-h-screen overflow-x-clip pb-36">
 		<a
 			href="#dashboard-main"
-			class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-action-accent focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-ink-on-dark"
+			class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-action-accent focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-ink-on-dark"
 		>
-			Lewati ke konten dashboard
+			Lewati ke konten
 		</a>
 
-		<!-- Espresso Command Header -->
-		<header class="border-b border-border-hairline bg-surface-ink px-4 py-4 text-ink-on-dark">
-			<div class="mx-auto flex max-w-xl items-center justify-between gap-3">
-				<div class="min-w-0">
-					<div class="flex flex-wrap items-center gap-2">
-						<span
-							class="rounded-md bg-action-accent-soft px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-action-accent-ink"
-						>
-							Owner
-						</span>
-						{#if openStatus}
-							<span
-								class={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-ink-on-dark ${
-									openStatus.isOpen ? 'bg-status-open-bg' : 'bg-status-closed-bg'
-								}`}
-							>
-								{#if openStatus.isOpen}
-									<CheckCircle2 class="h-3 w-3" />
-								{:else}
-									<XCircle class="h-3 w-3" />
-								{/if}
-								<span>{openStatus.statusText}</span>
-							</span>
-						{/if}
-					</div>
-					<h1 class="mt-1.5 truncate text-2xl font-extrabold tracking-tight text-ink-on-dark">
+		<!-- Minimal Header: Nama Kafe + Status -->
+		<header class="px-4 pt-6 pb-2 md:px-6 lg:px-8 lg:pt-10">
+			<div class="mx-auto flex max-w-4xl items-center justify-between gap-3">
+				<div class="flex min-w-0 flex-wrap items-center gap-2.5">
+					<h1 class="truncate text-xl font-extrabold tracking-tight text-ink-primary sm:text-2xl lg:text-3xl">
 						{cafe.name}
 					</h1>
+					{#if openStatus}
+						<span
+							class={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+								openStatus.isOpen
+									? 'bg-status-open-soft text-status-open-ink'
+									: 'bg-status-closed-soft text-status-closed-ink'
+							}`}
+						>
+							{#if openStatus.isOpen}
+								<CheckCircle2 class="h-3 w-3" />
+							{:else}
+								<XCircle class="h-3 w-3" />
+							{/if}
+							<span>{openStatus.statusText}</span>
+						</span>
+					{/if}
 				</div>
 
 				<div class="flex shrink-0 items-center gap-2">
 					<a
 						href={`/${cafe.slug}`}
-						class="motion-micro inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-card px-4 py-2 text-xs font-extrabold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.97]"
+						aria-label="Lihat menu publik"
+						class="motion-micro inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-card px-3.5 py-2 text-xs font-extrabold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.97] sm:px-4"
 					>
-						<Store class="h-4 w-4" />
-						<span>Lihat Menu</span>
+						<Store class="h-4 w-4 text-action-accent" />
+						<span class="hidden sm:inline">Lihat Menu</span>
 						<ExternalLink class="h-3.5 w-3.5 text-ink-muted" />
 					</a>
 
@@ -451,7 +501,7 @@
 						type="button"
 						aria-label="Keluar"
 						onclick={handleLogout}
-						class="motion-micro flex h-11 w-11 items-center justify-center rounded-full border border-border-hairline/25 bg-surface-ink-hover text-ink-on-dark hover:bg-surface-ink-active active:scale-95"
+						class="motion-micro flex h-11 w-11 items-center justify-center rounded-full bg-surface-subtle text-ink-secondary hover:bg-surface-subtle-hover hover:text-ink-primary active:scale-95"
 					>
 						<LogOut class="h-4 w-4" />
 					</button>
@@ -459,11 +509,11 @@
 			</div>
 		</header>
 
-		<main id="dashboard-main" class="mx-auto max-w-xl space-y-5 px-4 pt-5">
+		<main id="dashboard-main" class="mx-auto max-w-4xl space-y-10 px-4 pt-8 md:px-6 lg:space-y-12 lg:px-8 lg:pt-10">
 			{#if actionError}
 				<div
 					role="alert"
-					class="flex items-start justify-between gap-2 rounded-2xl border border-status-closed-border bg-status-closed-soft p-3.5 text-xs font-semibold text-status-closed-ink"
+					class="flex items-start justify-between gap-2 rounded-2xl bg-status-closed-soft p-4 text-xs font-semibold text-status-closed-ink"
 				>
 					<div class="flex items-start gap-2">
 						<AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
@@ -479,78 +529,38 @@
 				</div>
 			{/if}
 
-			<!-- Asymmetric Overview -->
-			<section aria-label="Ringkasan operasional" class="grid grid-cols-2 gap-3">
-				<div
-					class="col-span-2 flex items-center justify-between gap-4 rounded-2xl border border-border-hairline bg-surface-card p-4 shadow-card"
-				>
-					<div>
-						<p class="text-xs font-bold uppercase tracking-wider text-ink-muted">
-							Ketersediaan Menu
-						</p>
-						<p class="mt-1 text-3xl font-extrabold text-ink-primary tabular-nums">
-							{availableCount} <span class="text-base font-bold text-ink-secondary">Tersedia</span>
-						</p>
-						<p class="mt-0.5 text-xs text-ink-secondary tabular-nums">
-							{analytics.page_views} kunjungan katalog · {analytics.gmaps_clicks} klik Maps (7 hari)
-						</p>
-					</div>
-
-					<button
-						type="button"
-						onclick={() => {
-							activeTab = 'menu';
-							stockFilter = soldOutCount > 0 ? 'sold-out' : 'all';
-						}}
-						class={`motion-micro flex min-h-12 shrink-0 flex-col items-end justify-center rounded-xl border px-3.5 py-2 text-right active:scale-[0.97] ${
-							soldOutCount > 0
-								? 'border-status-closed-border bg-status-closed-soft text-status-closed-ink'
-								: 'border-status-open-border bg-status-open-soft text-status-open-ink'
-						}`}
-					>
-						<span class="text-xl font-extrabold leading-none tabular-nums">{soldOutCount}</span>
-						<span class="mt-1 text-[11px] font-bold">Sold Out</span>
-					</button>
-				</div>
-
-				<button
-					type="button"
-					onclick={() => (activeTab = 'reviews')}
-					class="motion-micro flex min-h-20 flex-col items-start justify-between rounded-2xl border border-border-hairline bg-surface-card p-3.5 text-left shadow-card hover:bg-surface-subtle active:scale-[0.98]"
-				>
-					<span class="text-xs font-semibold text-ink-muted">Masukan Baru</span>
-					<span
-						class={`text-2xl font-extrabold tabular-nums ${
-							unresolvedReviewsCount > 0 ? 'text-action-accent' : 'text-ink-primary'
-						}`}
-					>
-						{unresolvedReviewsCount}
-					</span>
-				</button>
-
-				<button
-					type="button"
-					onclick={() => (activeTab = 'qr')}
-					class="motion-micro flex min-h-20 flex-col items-start justify-between rounded-2xl border border-border-hairline bg-surface-card p-3.5 text-left shadow-card hover:bg-surface-subtle active:scale-[0.98]"
-				>
-					<span class="text-xs font-semibold text-ink-muted">QR Katalog Menu</span>
-					<span class="inline-flex items-center gap-1.5 text-sm font-extrabold text-ink-primary">
-						<QrCode class="h-4 w-4 text-action-accent" />
-						<span>Buka QR</span>
-					</span>
-				</button>
-			</section>
-
-			<!-- TAB 1: MENU & SOLD OUT 1-KLIK -->
+			<!-- TAB 1: STOK & MENU -->
 			{#if activeTab === 'menu'}
-				<section aria-label="Kelola Stok dan Menu" class="space-y-4">
-					<div class="flex flex-wrap items-center justify-between gap-2">
-						<div>
-							<h2 class="text-lg font-extrabold text-ink-primary">Stok & Daftar Menu</h2>
-							<p class="text-xs text-ink-secondary">
-								Ketuk switch di kanan untuk tandai menu habis dalam 1 detik.
+				<!-- Ringkasan Stok Singkat -->
+				<section aria-label="Ringkasan stok">
+					<div class="flex items-center justify-between gap-4 rounded-3xl bg-surface-featured px-6 py-5 sm:px-8 sm:py-6">
+						<div class="flex items-baseline gap-2.5">
+							<p class="text-4xl font-extrabold leading-none tracking-tight text-ink-primary tabular-nums sm:text-5xl">
+								{availableCount}
 							</p>
+							<p class="text-sm font-bold text-ink-secondary">Ready</p>
 						</div>
+
+						<button
+							type="button"
+							onclick={() => (stockFilter = stockFilter === 'sold-out' ? 'all' : 'sold-out')}
+							class={`motion-micro inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold tabular-nums active:scale-[0.97] ${
+								soldOutCount > 0
+									? 'bg-status-closed-soft text-status-closed-ink'
+									: 'bg-surface-card/70 text-ink-muted'
+							}`}
+						>
+							{#if soldOutCount > 0}
+								<Ban class="h-3.5 w-3.5" />
+							{/if}
+							<span>{soldOutCount} Habis</span>
+						</button>
+					</div>
+				</section>
+
+				<section aria-label="Stok menu" class="space-y-6">
+					<div class="flex items-center justify-between gap-3">
+						<h2 class="text-lg font-extrabold tracking-tight text-ink-primary">Stok Menu</h2>
 
 						<button
 							type="button"
@@ -559,21 +569,21 @@
 							class="motion-micro inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-action-primary px-4 py-2.5 text-xs font-extrabold text-ink-on-dark shadow-card hover:bg-action-primary-hover active:scale-[0.97]"
 						>
 							<Plus class="h-4 w-4" />
-							<span>{showAddMenu ? 'Tutup Form' : 'Tambah Menu'}</span>
+							<span>{showAddMenu ? 'Tutup' : 'Tambah'}</span>
 						</button>
 					</div>
 
-					<!-- Filter Stok Cepat -->
+					<!-- Filter Stok -->
 					<div
 						role="group"
-						aria-label="Filter stok menu"
-						class="grid grid-cols-2 gap-2 rounded-full border border-border-hairline bg-surface-subtle p-1"
+						aria-label="Filter stok"
+						class="grid w-full max-w-xs grid-cols-2 gap-1.5 rounded-full bg-surface-subtle p-1"
 					>
 						<button
 							type="button"
 							aria-pressed={stockFilter === 'all'}
 							onclick={() => (stockFilter = 'all')}
-							class={`motion-micro min-h-10 rounded-full text-xs font-bold ${
+							class={`motion-micro min-h-10 rounded-full text-xs font-bold tabular-nums ${
 								stockFilter === 'all'
 									? 'bg-surface-card text-ink-primary shadow-card'
 									: 'text-ink-secondary hover:text-ink-primary'
@@ -585,43 +595,42 @@
 							type="button"
 							aria-pressed={stockFilter === 'sold-out'}
 							onclick={() => (stockFilter = 'sold-out')}
-							class={`motion-micro inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full text-xs font-bold ${
+							class={`motion-micro min-h-10 rounded-full text-xs font-bold tabular-nums ${
 								stockFilter === 'sold-out'
 									? 'bg-surface-card text-status-closed-ink shadow-card'
 									: 'text-ink-secondary hover:text-ink-primary'
 							}`}
 						>
-							<Ban class="h-3.5 w-3.5" />
-							<span>Sedang Habis ({soldOutCount})</span>
+							Habis ({soldOutCount})
 						</button>
 					</div>
 
-					<!-- Form Tambah Menu + Upload WebP -->
+					<!-- Form Tambah Menu -->
 					{#if showAddMenu}
 						<form
 							onsubmit={handleAddMenuItem}
-							class="animate-sheet-in space-y-3.5 rounded-2xl border border-border-hairline bg-surface-card p-5 shadow-raised"
+							class="animate-sheet-in max-w-2xl space-y-5 rounded-3xl bg-surface-card p-6 shadow-raised"
 						>
-							<h3 class="text-sm font-extrabold text-ink-primary">Tambah Menu Baru</h3>
+							<h3 class="text-base font-extrabold text-ink-primary">Menu Baru</h3>
 
-							<div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
-								<div class="flex flex-col gap-1">
+							<div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+								<div class="flex flex-col gap-1.5">
 									<label for="new-menu-name" class="block text-xs font-bold text-ink-secondary">
-										Nama Menu *
+										Nama *
 									</label>
 									<input
 										id="new-menu-name"
 										type="text"
 										required
 										bind:value={newItemName}
-										placeholder="Contoh: Kopi Susu Oat"
-										class="motion-micro h-11 w-full min-w-0 rounded-2xl border border-border-hairline bg-surface-card px-3.5 text-sm font-semibold text-ink-primary shadow-card placeholder:text-ink-muted focus:border-action-primary"
+										placeholder="Kopi Susu Oat"
+										class="motion-micro h-11 w-full min-w-0 rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
 									/>
 								</div>
 
-								<div class="flex flex-col gap-1">
+								<div class="flex flex-col gap-1.5">
 									<label for="new-menu-price" class="block text-xs font-bold text-ink-secondary">
-										Harga (IDR) *
+										Harga *
 									</label>
 									<input
 										id="new-menu-price"
@@ -630,12 +639,12 @@
 										step="500"
 										required
 										bind:value={newItemPrice}
-										class="motion-micro h-11 w-full min-w-0 rounded-2xl border border-border-hairline bg-surface-card px-3.5 text-sm font-semibold text-ink-primary shadow-card tabular-nums focus:border-action-primary"
+										class="motion-micro h-11 w-full min-w-0 rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary tabular-nums focus:border-action-primary"
 									/>
 								</div>
 							</div>
 
-							<div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+							<div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
 								<Listbox
 									id="new-menu-cat"
 									label="Kategori"
@@ -646,54 +655,48 @@
 
 								<Listbox
 									id="new-menu-img"
-									label="Atau pilih preset ikon"
+									label="Ikon Preset"
 									options={imageChoices}
 									value={newItemImage}
 									onChange={(val) => (newItemImage = val)}
 								/>
 							</div>
 
-							<!-- Upload Foto (Otomatis WebP di Server Go) -->
-							<div class="flex items-center gap-3 rounded-2xl border border-border-hairline bg-surface-page p-3">
+							<div class="flex items-center gap-3.5">
 								<img
 									src={resolveMediaUrl(newItemImage, '/images/menu/iced-coffee.svg')}
-									alt="Preview gambar menu"
+									alt="Preview menu"
 									width="56"
 									height="56"
-									class="h-14 w-14 shrink-0 rounded-xl border border-border-hairline bg-surface-card object-cover"
+									class="h-14 w-14 shrink-0 rounded-2xl bg-surface-page object-cover"
 								/>
-								<div class="min-w-0 flex-1">
-									<label
-										for="upload-menu-file"
-										class="motion-micro inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface-card px-3.5 py-1.5 text-xs font-bold text-ink-primary shadow-card hover:bg-surface-subtle"
-									>
-										<ImagePlus class="h-4 w-4 text-action-accent" />
-										<span>{uploadingMenuImg ? 'Mengompresi WebP...' : 'Upload Foto Menu'}</span>
-									</label>
-									<input
-										id="upload-menu-file"
-										type="file"
-										accept="image/jpeg,image/png,image/webp"
-										disabled={uploadingMenuImg}
-										onchange={handleMenuImageFile}
-										class="sr-only"
-									/>
-									<p class="mt-1 truncate text-[11px] text-ink-muted">
-										JPG/PNG/WebP otomatis dikonversi ke .webp
-									</p>
-								</div>
+								<label
+									for="upload-menu-file"
+									class="motion-micro inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-surface-subtle px-4 py-2 text-xs font-bold text-ink-primary hover:bg-surface-subtle-hover"
+								>
+									<ImagePlus class="h-4 w-4 text-action-accent" />
+									<span>{uploadingMenuImg ? 'Mengunggah...' : 'Upload Foto'}</span>
+								</label>
+								<input
+									id="upload-menu-file"
+									type="file"
+									accept="image/jpeg,image/png,image/webp"
+									disabled={uploadingMenuImg}
+									onchange={handleMenuImageFile}
+									class="sr-only"
+								/>
 							</div>
 
-							<div class="flex flex-col gap-1">
+							<div class="flex flex-col gap-1.5">
 								<label for="new-menu-desc" class="block text-xs font-bold text-ink-secondary">
-									Deskripsi singkat
+									Deskripsi
 								</label>
 								<input
 									id="new-menu-desc"
 									type="text"
 									bind:value={newItemDesc}
-									placeholder="Penjelasan rasa atau komposisi..."
-									class="motion-micro h-11 w-full rounded-2xl border border-border-hairline bg-surface-card px-3.5 text-sm text-ink-primary shadow-card placeholder:text-ink-muted focus:border-action-primary"
+									placeholder="Catatan singkat"
+									class="motion-micro h-11 w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
 								/>
 							</div>
 
@@ -703,56 +706,45 @@
 									bind:checked={newItemBestSeller}
 									class="h-5 w-5 rounded border-border-strong accent-action-accent"
 								/>
-								<span>Tandai sebagai Best Seller</span>
+								<span>Best Seller</span>
 							</label>
 
 							<button
 								type="submit"
 								disabled={savingMenu || uploadingMenuImg}
 								aria-busy={savingMenu}
-								class="motion-micro min-h-11 w-full rounded-full bg-action-primary py-3 text-sm font-extrabold text-ink-on-dark shadow-card hover:bg-action-primary-hover active:scale-[0.98]"
+								class="motion-micro min-h-12 w-full rounded-full bg-action-primary py-3 text-sm font-extrabold text-ink-on-dark shadow-card hover:bg-action-primary-hover active:scale-[0.98]"
 							>
-								{savingMenu ? 'Menyimpan...' : 'Simpan Menu'}
+								{savingMenu ? 'Menyimpan...' : 'Simpan'}
 							</button>
 						</form>
 					{/if}
 
-					<!-- Daftar Item dengan Switch Sold Out -->
+					<!-- Daftar Menu Bersih (1 kontainer, divide-y) -->
 					{#if visibleMenuItems.length === 0}
-						<div
-							class="flex min-h-44 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface-card p-6 text-center"
-						>
-							<p class="text-sm font-extrabold text-ink-primary">
-								{stockFilter === 'sold-out'
-									? 'Semua menu sedang tersedia'
-									: 'Belum ada item menu'}
-							</p>
-							<p class="mt-1 text-xs text-ink-secondary">
-								{stockFilter === 'sold-out'
-									? 'Tidak ada item yang berstatus Sold Out saat ini.'
-									: 'Ketuk tombol Tambah Menu di atas untuk mulai mengisi katalog.'}
+						<div class="rounded-3xl bg-surface-card px-6 py-14 text-center shadow-card">
+							<p class="text-sm font-bold text-ink-secondary">
+								{stockFilter === 'sold-out' ? 'Semua menu ready' : 'Belum ada menu'}
 							</p>
 						</div>
 					{:else}
-						<div class="space-y-2.5">
+						<div class="overflow-hidden rounded-3xl bg-surface-card shadow-card divide-y divide-border-hairline">
 							{#each visibleMenuItems as item (item.id)}
 								{@const categoryName =
 									categories.find((c) => c.id === item.category_id)?.name ??
-									'Tanpa Kategori'}
+									'Umum'}
 								<div
-									class={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 motion-micro ${
-										item.is_sold_out
-											? 'border-status-closed-border bg-status-closed-soft'
-											: 'border-border-hairline bg-surface-card shadow-card'
+									class={`flex flex-col gap-3 px-4 py-4 motion-micro sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 ${
+										item.is_sold_out ? 'bg-surface-soldout/70' : 'hover:bg-surface-page/50'
 									}`}
 								>
-									<div class="flex min-w-0 flex-1 items-center gap-3">
+									<div class="flex min-w-0 flex-1 items-center gap-3.5">
 										<img
 											src={resolveMediaUrl(item.image_url, '/images/menu/iced-coffee.svg')}
 											alt={item.name}
 											width="48"
 											height="48"
-											class={`h-12 w-12 shrink-0 rounded-xl border border-border-hairline object-cover ${
+											class={`h-12 w-12 shrink-0 rounded-xl object-cover ${
 												item.is_sold_out ? 'opacity-45 grayscale' : ''
 											}`}
 										/>
@@ -760,7 +752,7 @@
 										<div class="min-w-0 flex-1">
 											<div class="flex items-center gap-1.5">
 												<p
-													class={`truncate text-sm font-extrabold ${
+													class={`truncate text-sm font-bold ${
 														item.is_sold_out ? 'text-status-closed-ink' : 'text-ink-primary'
 													}`}
 												>
@@ -770,13 +762,27 @@
 													<Flame class="h-3.5 w-3.5 shrink-0 text-action-accent" />
 												{/if}
 											</div>
-											<p class="mt-0.5 text-xs font-semibold text-ink-secondary tabular-nums">
-												{formatIDR(item.price)} · {categoryName}
+											<p class="mt-0.5 text-xs font-medium text-ink-secondary tabular-nums">
+												{formatIDR(item.price)}
+												<span class="hidden sm:inline"> · {categoryName}</span>
 											</p>
 										</div>
+
+										<button
+											type="button"
+											aria-label={`Hapus ${item.name}`}
+											onclick={() => handleDeleteMenuItem(item.id)}
+											class="motion-micro flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-status-closed-soft hover:text-action-destructive active:scale-95 sm:hidden"
+										>
+											<Trash2 class="h-4 w-4" />
+										</button>
 									</div>
 
-									<div class="flex shrink-0 items-center gap-2">
+									<div class="flex items-center justify-between gap-2.5 sm:shrink-0 sm:justify-end">
+										<span class="truncate text-xs text-ink-muted sm:hidden">
+											{categoryName}
+										</span>
+
 										<SoldOutSwitch
 											soldOut={item.is_sold_out}
 											itemName={item.name}
@@ -787,7 +793,7 @@
 											type="button"
 											aria-label={`Hapus ${item.name}`}
 											onclick={() => handleDeleteMenuItem(item.id)}
-											class="motion-micro flex h-11 w-11 items-center justify-center rounded-full text-action-destructive hover:bg-status-closed-soft active:scale-95"
+											class="motion-micro hidden h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:bg-status-closed-soft hover:text-action-destructive active:scale-95 sm:flex"
 										>
 											<Trash2 class="h-4 w-4" />
 										</button>
@@ -797,20 +803,21 @@
 						</div>
 					{/if}
 
-					<!-- Manajemen Kategori -->
-					<div class="rounded-2xl border border-border-hairline bg-surface-card p-4 shadow-card">
-						<h3 class="text-sm font-extrabold text-ink-primary">Kategori Menu</h3>
-						<div class="mt-3 flex flex-wrap gap-2">
+					<!-- Kategori -->
+					<div class="space-y-4 pt-4">
+						<h3 class="text-sm font-extrabold text-ink-primary">Kategori</h3>
+
+						<div class="flex flex-wrap gap-2">
 							{#each categories as cat (cat.id)}
 								<span
-									class="inline-flex min-h-10 items-center gap-2 rounded-full border border-border-hairline bg-surface-page pr-1.5 pl-3.5 text-xs font-bold text-ink-primary"
+									class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-surface-card pr-1.5 pl-4 text-xs font-bold text-ink-primary shadow-card"
 								>
 									<span>{cat.name}</span>
 									<button
 										type="button"
 										aria-label={`Hapus kategori ${cat.name}`}
 										onclick={() => handleDeleteCategory(cat.id)}
-										class="motion-micro flex h-7 w-7 items-center justify-center rounded-full text-action-destructive hover:bg-status-closed-soft"
+										class="motion-micro flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-status-closed-soft hover:text-action-destructive"
 									>
 										<Trash2 class="h-3.5 w-3.5" />
 									</button>
@@ -818,20 +825,20 @@
 							{/each}
 						</div>
 
-						<form onsubmit={handleAddCategory} class="mt-3.5 flex gap-2">
+						<form onsubmit={handleAddCategory} class="flex max-w-md gap-2">
 							<input
 								type="text"
-								aria-label="Nama kategori baru"
+								aria-label="Kategori baru"
 								bind:value={newCategoryName}
-								placeholder="Kategori baru (mis. Pastry)"
-								class="motion-micro h-11 min-w-0 flex-1 rounded-full border border-border-hairline bg-surface-page px-4 text-xs font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
+								placeholder="Kategori baru"
+								class="motion-micro h-11 min-w-0 flex-1 rounded-full border border-border-hairline/80 bg-surface-card px-4 text-xs font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
 							/>
 							<button
 								type="submit"
 								disabled={addingCategory}
 								class="motion-micro min-h-11 rounded-full bg-action-primary px-5 py-2 text-xs font-bold text-ink-on-dark shadow-card hover:bg-action-primary-hover active:scale-[0.97]"
 							>
-								{addingCategory ? 'Menambah...' : 'Tambah'}
+								{addingCategory ? '...' : 'Tambah'}
 							</button>
 						</form>
 					</div>
@@ -845,36 +852,22 @@
 
 			<!-- TAB 3: ULASAN INTERNAL -->
 			{#if activeTab === 'reviews'}
-				<section aria-label="Masukan Internal Pelanggan" class="space-y-3.5">
-					<div>
-						<h2 class="text-lg font-extrabold text-ink-primary">Masukan Internal Pelanggan</h2>
-						<p class="mt-0.5 max-w-[65ch] text-xs leading-relaxed text-ink-secondary">
-							Ulasan bintang 1 sampai 3 masuk ke sini agar langsung ditangani tim internal kafe.
-						</p>
-					</div>
+				<section aria-label="Ulasan tamu" class="space-y-6">
+					<h2 class="text-lg font-extrabold tracking-tight text-ink-primary">Ulasan Tamu</h2>
 
 					{#if reviews.length === 0}
-						<div
-							class="flex min-h-52 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface-card p-8 text-center"
-						>
-							<p class="text-sm font-extrabold text-ink-primary">Belum ada masukan internal</p>
-							<p class="mt-1 text-xs text-ink-secondary">
-								Masukan pelanggan yang memberi rating 1 sampai 3 bintang akan tampil di sini.
-							</p>
+						<div class="rounded-3xl bg-surface-card px-6 py-14 text-center shadow-card">
+							<p class="text-sm font-bold text-ink-secondary">Belum ada ulasan</p>
 						</div>
 					{:else}
-						<div class="space-y-3">
+						<div class="overflow-hidden rounded-3xl bg-surface-card shadow-card divide-y divide-border-hairline">
 							{#each reviews as rev (rev.id)}
 								<article
-									class={`rounded-2xl border p-4 motion-micro ${
-										rev.is_resolved
-											? 'border-border-hairline bg-surface-soldout'
-											: 'border-border-featured bg-surface-card shadow-card'
-									}`}
+									class={`p-5 motion-micro sm:p-6 ${rev.is_resolved ? 'bg-surface-soldout/60' : ''}`}
 								>
-									<div class="flex items-start justify-between gap-2">
+									<div class="flex items-center justify-between gap-3">
 										<span
-											class="inline-flex items-center gap-1 rounded-lg border border-status-warn-border bg-status-warn-soft px-2.5 py-1 text-xs font-extrabold text-status-warn-ink tabular-nums"
+											class="inline-flex items-center gap-1 rounded-full bg-status-warn-soft px-3 py-1 text-xs font-extrabold text-status-warn-ink tabular-nums"
 										>
 											<Star class="h-3.5 w-3.5 fill-star-filled text-star-filled" />
 											<span>{rev.rating}/5</span>
@@ -886,20 +879,20 @@
 											onclick={() => handleToggleReviewResolved(rev)}
 											class={`motion-micro inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold active:scale-[0.97] ${
 												rev.is_resolved
-													? 'border border-status-open-border bg-status-open-soft text-status-open-ink'
-													: 'bg-action-primary text-ink-on-dark shadow-card hover:bg-action-primary-hover'
+													? 'bg-status-open-soft text-status-open-ink'
+													: 'bg-action-primary text-ink-on-dark hover:bg-action-primary-hover'
 											}`}
 										>
 											<CheckCircle2 class="h-3.5 w-3.5" />
-											<span>{rev.is_resolved ? 'Selesai' : 'Tandai Selesai'}</span>
+											<span>{rev.is_resolved ? 'Selesai' : 'Tandai'}</span>
 										</button>
 									</div>
 
-									<p class="mt-3 max-w-[65ch] text-sm font-medium leading-relaxed text-ink-primary">
+									<p class="mt-3.5 max-w-[65ch] text-sm font-medium leading-relaxed text-ink-primary">
 										"{rev.comment}"
 									</p>
 
-									<p class="mt-2 text-xs font-medium text-ink-muted">
+									<p class="mt-2 text-xs text-ink-muted">
 										{rev.customer_name || 'Anonim'}
 										{#if rev.customer_contact}
 											· {rev.customer_contact}
@@ -912,43 +905,181 @@
 				</section>
 			{/if}
 
-			<!-- TAB 4: PROFIL & PENGATURAN KAFE -->
+			<!-- TAB 4: PROFIL & PENGATURAN -->
 			{#if activeTab === 'settings'}
-				<section aria-label="Pengaturan Profil Kafe" class="space-y-4">
+				<section aria-label="Pengaturan" class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
+					<!-- Promo & Reservasi -->
+					<form
+						onsubmit={handleSavePromoAndReservation}
+						class="space-y-5 rounded-3xl bg-surface-card p-6 shadow-card sm:p-7"
+					>
+						<div class="flex items-center justify-between gap-3">
+							<h2 class="text-lg font-extrabold tracking-tight text-ink-primary">
+								Promo & Reservasi
+							</h2>
+
+							<button
+								type="button"
+								role="switch"
+								aria-checked={settingPromoActive}
+								aria-label={settingPromoActive ? 'Nonaktifkan Promo' : 'Aktifkan Promo'}
+								onclick={() => (settingPromoActive = !settingPromoActive)}
+								class={`motion-base relative inline-flex h-11 w-20 shrink-0 cursor-pointer items-center rounded-full p-1.5 shadow-card active:scale-[0.96] ${
+									settingPromoActive
+										? 'bg-status-open-bg'
+										: 'bg-surface-subtle'
+								}`}
+							>
+								<span
+									class={`motion-base pointer-events-none inline-block h-8 w-8 rounded-full bg-surface-card shadow-card ${
+										settingPromoActive ? 'translate-x-9' : 'translate-x-0'
+									}`}
+								></span>
+							</button>
+						</div>
+
+						<div class="flex flex-col gap-1.5">
+							<label for="set-promo-title" class="block text-xs font-bold text-ink-secondary">
+								Judul Promo
+							</label>
+							<input
+								id="set-promo-title"
+								type="text"
+								bind:value={settingPromoTitle}
+								placeholder="Buy 1 Get 1 Kopi Susu"
+								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
+							/>
+						</div>
+
+						<div class="flex flex-col gap-1.5">
+							<label for="set-promo-desc" class="block text-xs font-bold text-ink-secondary">
+								Deskripsi
+							</label>
+							<textarea
+								id="set-promo-desc"
+								rows="2"
+								bind:value={settingPromoDesc}
+								placeholder="Berlaku Senin - Jumat, 14.00 - 17.00"
+								class="motion-micro w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 py-2.5 text-sm text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
+							></textarea>
+						</div>
+
+						<div class="space-y-3">
+							<div class="flex flex-wrap items-center gap-2.5">
+								<label
+									for="upload-promo-file"
+									class="motion-micro inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-surface-subtle px-4 py-2 text-xs font-bold text-ink-primary hover:bg-surface-subtle-hover"
+								>
+									<ImagePlus class="h-4 w-4 text-action-accent" />
+									<span>{uploadingPromo ? 'Mengunggah...' : 'Upload Banner'}</span>
+								</label>
+								<input
+									id="upload-promo-file"
+									type="file"
+									accept="image/jpeg,image/png,image/webp"
+									disabled={uploadingPromo}
+									onchange={handlePromoImageFile}
+									class="sr-only"
+								/>
+
+								{#if settingPromoImage}
+									<button
+										type="button"
+										onclick={() => (settingPromoImage = '')}
+										class="motion-micro inline-flex min-h-10 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-action-destructive hover:bg-status-closed-soft"
+									>
+										<Trash2 class="h-3.5 w-3.5" />
+										<span>Hapus</span>
+									</button>
+								{/if}
+							</div>
+
+							{#if settingPromoImage}
+								<img
+									src={resolveMediaUrl(settingPromoImage)}
+									alt="Banner promo"
+									width="640"
+									height="360"
+									class="aspect-[16/9] max-h-40 w-full rounded-2xl object-cover"
+								/>
+							{/if}
+						</div>
+
+						<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<div class="flex flex-col gap-1.5">
+								<label for="set-wa" class="block text-xs font-bold text-ink-secondary">
+									WhatsApp
+								</label>
+								<input
+									id="set-wa"
+									type="text"
+									bind:value={settingWa}
+									placeholder="6281234567890"
+									class="motion-micro h-11 w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary tabular-nums placeholder:text-ink-muted focus:border-action-primary"
+								/>
+							</div>
+
+							<div class="flex flex-col gap-1.5">
+								<label for="set-ig" class="block text-xs font-bold text-ink-secondary">
+									Instagram
+								</label>
+								<input
+									id="set-ig"
+									type="text"
+									bind:value={settingInstagram}
+									placeholder="@kopisenja.id"
+									class="motion-micro h-11 w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
+								/>
+							</div>
+						</div>
+
+						<button
+							type="submit"
+							disabled={savingPromo || uploadingPromo}
+							aria-busy={savingPromo}
+							class="motion-micro min-h-12 w-full rounded-full bg-action-primary py-3 text-sm font-extrabold text-ink-on-dark shadow-card hover:bg-action-primary-hover active:scale-[0.98]"
+						>
+							{savingPromo
+								? 'Menyimpan...'
+								: promoSaved
+									? 'Tersimpan'
+									: 'Simpan Promo'}
+						</button>
+					</form>
+
+					<!-- Profil Kafe -->
 					<form
 						onsubmit={handleSaveSettings}
-						class="space-y-4 rounded-2xl border border-border-hairline bg-surface-card p-4 shadow-card sm:p-5"
+						class="space-y-5 rounded-3xl bg-surface-card p-6 shadow-card sm:p-7"
 					>
-						<h2 class="text-lg font-extrabold text-ink-primary">Pengaturan Profil Kafe</h2>
+						<h2 class="text-lg font-extrabold tracking-tight text-ink-primary">Profil Kafe</h2>
 
-						<div class="flex items-center gap-3 rounded-2xl border border-border-hairline bg-surface-page p-3">
+						<div class="flex items-center gap-3.5">
 							<img
 								src={resolveMediaUrl(settingLogo, '/images/kopi-senja-logo.svg')}
 								alt="Logo kafe"
 								width="56"
 								height="56"
-								class="h-14 w-14 shrink-0 rounded-2xl border border-border-hairline bg-surface-ink object-cover"
+								class="h-14 w-14 shrink-0 rounded-2xl bg-surface-ink object-cover"
 							/>
-							<div class="min-w-0 flex-1">
-								<label
-									for="upload-logo-file"
-									class="motion-micro inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface-card px-3.5 py-1.5 text-xs font-bold text-ink-primary shadow-card hover:bg-surface-subtle"
-								>
-									<ImagePlus class="h-4 w-4 text-action-accent" />
-									<span>{uploadingLogo ? 'Mengunggah Logo...' : 'Ganti Logo Kafe'}</span>
-								</label>
-								<input
-									id="upload-logo-file"
-									type="file"
-									accept="image/jpeg,image/png,image/webp"
-									disabled={uploadingLogo}
-									onchange={handleLogoImageFile}
-									class="sr-only"
-								/>
-							</div>
+							<label
+								for="upload-logo-file"
+								class="motion-micro inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-surface-subtle px-4 py-2 text-xs font-bold text-ink-primary hover:bg-surface-subtle-hover"
+							>
+								<ImagePlus class="h-4 w-4 text-action-accent" />
+								<span>{uploadingLogo ? 'Mengunggah...' : 'Ganti Logo'}</span>
+							</label>
+							<input
+								id="upload-logo-file"
+								type="file"
+								accept="image/jpeg,image/png,image/webp"
+								disabled={uploadingLogo}
+								onchange={handleLogoImageFile}
+								class="sr-only"
+							/>
 						</div>
 
-						<div class="flex flex-col gap-1">
+						<div class="flex flex-col gap-1.5">
 							<label for="set-name" class="block text-xs font-bold text-ink-secondary">
 								Nama Kafe
 							</label>
@@ -956,69 +1087,50 @@
 								id="set-name"
 								type="text"
 								bind:value={settingName}
-								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline bg-surface-page px-3.5 text-sm font-semibold text-ink-primary focus:border-action-primary"
+								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm font-semibold text-ink-primary focus:border-action-primary"
 							/>
 						</div>
 
-						<div class="flex flex-col gap-1">
+						<div class="flex flex-col gap-1.5">
 							<label for="set-desc" class="block text-xs font-bold text-ink-secondary">
-								Deskripsi Singkat
+								Deskripsi
 							</label>
 							<input
 								id="set-desc"
 								type="text"
 								bind:value={settingDesc}
-								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline bg-surface-page px-3.5 text-sm text-ink-primary focus:border-action-primary"
+								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-sm text-ink-primary focus:border-action-primary"
 							/>
 						</div>
 
-						<div class="flex flex-col gap-1">
-							<label for="set-wa" class="block text-xs font-bold text-ink-secondary">
-								Nomor WhatsApp Kafe (opsional)
-							</label>
-							<input
-								id="set-wa"
-								type="text"
-								bind:value={settingWa}
-								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline bg-surface-page px-3.5 text-sm font-semibold text-ink-primary tabular-nums focus:border-action-primary"
-							/>
-						</div>
-
-						<div class="flex flex-col gap-1">
+						<div class="flex flex-col gap-1.5">
 							<label for="set-maps" class="block text-xs font-bold text-ink-secondary">
-								Link Google Maps Kafe
+								Google Maps
 							</label>
 							<input
 								id="set-maps"
 								type="url"
 								bind:value={settingMaps}
-								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline bg-surface-page px-3.5 text-xs font-medium text-ink-primary focus:border-action-primary"
+								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-xs font-medium text-ink-primary focus:border-action-primary"
 							/>
 						</div>
 
-						<div class="flex flex-col gap-1">
+						<div class="flex flex-col gap-1.5">
 							<label for="set-review" class="block text-xs font-bold text-ink-secondary">
-								Link Ulasan Google Maps (untuk rating 4 atau 5 bintang)
+								Link Ulasan
 							</label>
 							<input
 								id="set-review"
 								type="url"
 								bind:value={settingReview}
-								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline bg-surface-page px-3.5 text-xs font-medium text-ink-primary focus:border-action-primary"
+								class="motion-micro h-11 w-full rounded-2xl border border-border-hairline/80 bg-surface-page px-3.5 text-xs font-medium text-ink-primary focus:border-action-primary"
 							/>
 						</div>
 
 						<label
-							class="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border-hairline bg-surface-page p-3.5"
+							class="flex min-h-12 cursor-pointer items-center justify-between gap-3 pt-1"
 						>
-							<div>
-								<p class="text-xs font-extrabold text-ink-primary">
-									Tutup Sementara (Force Close)
-								</p>
-								<p class="mt-0.5 text-[11px] text-ink-secondary">
-									Paksa status toko menjadi "Tutup" di halaman publik.
-								</p>
-							</div>
+							<span class="text-xs font-extrabold text-ink-primary">Tutup Sementara</span>
 							<input
 								type="checkbox"
 								bind:checked={settingForceClosed}
@@ -1035,8 +1147,8 @@
 							{savingSettings
 								? 'Menyimpan...'
 								: settingsSaved
-									? 'Pengaturan Tersimpan'
-									: 'Simpan Pengaturan'}
+									? 'Tersimpan'
+									: 'Simpan Profil'}
 						</button>
 					</form>
 				</section>

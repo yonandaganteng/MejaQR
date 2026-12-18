@@ -80,11 +80,11 @@
 	<title>{mode === 'login' ? 'Masuk ke Dashboard' : 'Daftar Kafe'} · MejaQR</title>
 </svelte:head>
 
-<main class="grid min-h-screen grid-cols-1 bg-surface-page lg:grid-cols-2">
+<main class="grid min-h-screen grid-cols-1 overflow-x-clip bg-surface-page lg:grid-cols-2">
 	<!-- Kiri: Form Login / Register -->
 	<section
 		aria-label="Form Autentikasi Owner"
-		class="flex flex-col justify-between px-6 py-8 sm:px-10 lg:px-14 xl:px-20"
+		class="flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8 lg:px-14 xl:px-20"
 	>
 		<div>
 			<a
@@ -109,8 +109,8 @@
 			</h1>
 			<p class="mt-2.5 max-w-[65ch] text-sm leading-relaxed text-ink-secondary">
 				{mode === 'login'
-					? 'Kelola katalog menu digital, tandai stok Sold Out satu klik, dan pantau masukan pelanggan.'
-					: 'Buat halaman katalog menu digital dan QR siap cetak untuk kafe Anda dalam hitungan menit.'}
+					? 'Atur daftar menu, geser stok yang habis, dan baca masukan tamu langsung dari HP.'
+					: 'Bikin halaman menu digital dan QR siap cetak buat kafemu dalam hitungan menit.'}
 			</p>
 
 			{#if errorMsg}

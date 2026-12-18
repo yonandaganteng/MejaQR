@@ -15,6 +15,7 @@ export interface CafeProfile {
 	description: string;
 	logo_url: string;
 	whatsapp_number: string;
+	instagram_url: string;
 	google_maps_url: string;
 	google_review_url: string;
 	google_rating: number;
@@ -24,6 +25,10 @@ export interface CafeProfile {
 	is_open_now?: boolean;
 	today_hours?: string;
 	operating_hours: OperatingHours;
+	promo_active: boolean;
+	promo_title: string;
+	promo_description: string;
+	promo_image_url: string;
 	menu_version: number;
 }
 

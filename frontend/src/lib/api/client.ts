@@ -275,7 +275,7 @@ export function deleteOwnerMenuItem(id: string): Promise<void> {
 
 export async function uploadOwnerImage(
 	file: File,
-	type: 'menu' | 'logo' = 'menu'
+	type: 'menu' | 'logo' | 'promo' = 'menu'
 ): Promise<UploadedImageResponse> {
 	const form = new FormData();
 	form.append('file', file);

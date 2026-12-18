@@ -4,6 +4,7 @@
 	import { trackAnalyticsEvent } from '#lib/api/client';
 	import CafeHeader from '#lib/components/public/CafeHeader.svelte';
 	import CategoryPills, { type FilterKey } from '#lib/components/public/CategoryPills.svelte';
+	import HeroPromoCard from '#lib/components/public/HeroPromoCard.svelte';
 	import MenuItemCard from '#lib/components/public/MenuItemCard.svelte';
 	import QuickReviewCard from '#lib/components/public/QuickReviewCard.svelte';
 	import type { PageProps } from './$types';
@@ -73,9 +74,9 @@
 {#if data.status === 'not_found'}
 	<main class="flex min-h-screen flex-col items-center justify-center px-6 text-center">
 		<div class="w-full max-w-sm rounded-3xl border border-border-hairline bg-surface-card p-6 shadow-card">
-			<h1 class="display-title text-ink-primary">Kafe tidak ditemukan</h1>
+			<h1 class="display-title text-ink-primary">Kafe nggak ketemu</h1>
 			<p class="mt-3 text-sm leading-relaxed text-ink-secondary">
-				Halaman katalog <code class="font-mono-token font-bold text-ink-primary">/{data.slug}</code> belum tersedia atau sedang tidak aktif.
+				Link <code class="font-mono-token font-bold text-ink-primary">/{data.slug}</code> belum terdaftar atau lagi nonaktif.
 			</p>
 			<div class="mt-6 flex flex-col gap-2.5">
 				<a
@@ -113,7 +114,7 @@
 		</div>
 	</main>
 {:else}
-	<div class="min-h-screen pb-12">
+	<div class="min-h-screen overflow-x-clip pb-16">
 		<a
 			href="#menu-catalog"
 			class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-action-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-ink-on-dark"
@@ -126,55 +127,62 @@
 			onGmapsClick={() => trackAnalyticsEvent(cafe.slug, { event_type: 'gmaps_click' })}
 		/>
 
+		<HeroPromoCard {cafe} />
+
 		<CategoryPills
 			categories={activeCategories}
 			{activeFilter}
 			onSelect={(key) => (activeFilter = key)}
 		/>
 
-		<main id="menu-catalog" class="mx-auto max-w-lg space-y-6 px-4 pt-5">
-			<!-- Pencarian Cepat -->
-			<div class="relative">
-				<Search
-					class="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink-muted"
-				/>
-				<input
-					type="search"
-					aria-label="Cari menu"
-					bind:value={searchQuery}
-					placeholder="Cari kopi, matcha, croissant..."
-					class="motion-micro h-11 w-full rounded-full border border-border-hairline bg-surface-card pr-11 pl-11 text-sm font-medium text-ink-primary shadow-card placeholder:text-ink-muted focus:border-action-primary"
-				/>
-				{#if searchQuery}
-					<button
-						type="button"
-						aria-label="Hapus pencarian"
-						onclick={() => (searchQuery = '')}
-						class="motion-micro absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle"
-					>
-						<X class="h-4 w-4" />
-					</button>
-				{/if}
-			</div>
-
+		<main
+			id="menu-catalog"
+			class="mx-auto max-w-5xl space-y-8 px-4 pt-6 md:px-6 lg:space-y-10 lg:px-8 lg:pt-8"
+		>
 			<!-- Daftar Menu (Read-Only Katalog) -->
-			<section aria-label="Daftar Menu" class="space-y-3.5">
-				<div class="flex items-baseline justify-between gap-2">
-					<h2 class="text-sm font-extrabold uppercase tracking-wider text-ink-secondary">
-						{sectionHeading}
-					</h2>
-					<span class="text-xs font-bold text-ink-muted tabular-nums">
-						{filteredItems.length} item
-					</span>
+			<section aria-label="Daftar Menu" class="space-y-5">
+				<div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+					<div class="flex items-baseline justify-between gap-3 md:justify-start">
+						<h2 class="text-sm font-extrabold uppercase tracking-wider text-ink-secondary">
+							{sectionHeading}
+						</h2>
+						<span class="text-xs font-bold text-ink-muted tabular-nums">
+							{filteredItems.length} item
+						</span>
+					</div>
+
+					<!-- Pencarian Cepat -->
+					<div class="relative w-full md:max-w-sm">
+						<Search
+							class="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink-muted"
+						/>
+						<input
+							type="search"
+							aria-label="Cari menu"
+							bind:value={searchQuery}
+							placeholder="Cari kopi, matcha, croissant..."
+							class="motion-micro h-11 w-full rounded-full border border-border-hairline bg-surface-card pr-11 pl-11 text-sm font-medium text-ink-primary shadow-card placeholder:text-ink-muted focus:border-action-primary"
+						/>
+						{#if searchQuery}
+							<button
+								type="button"
+								aria-label="Hapus pencarian"
+								onclick={() => (searchQuery = '')}
+								class="motion-micro absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle"
+							>
+								<X class="h-4 w-4" />
+							</button>
+						{/if}
+					</div>
 				</div>
 
 				{#if filteredItems.length === 0}
 					<div
-						class="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface-card p-8 text-center shadow-card"
+						class="flex min-h-56 flex-col items-center justify-center rounded-3xl bg-surface-featured/70 p-8 text-center"
 					>
-						<p class="text-base font-extrabold text-ink-primary">Menu tidak ditemukan</p>
-						<p class="mt-1 max-w-xs text-xs leading-relaxed text-ink-secondary">
-							Tidak ada menu yang cocok dengan kata kunci atau filter kategori saat ini.
+						<p class="text-base font-extrabold text-ink-primary">Belum ketemu menu yang pas</p>
+						<p class="mt-1.5 max-w-xs text-xs leading-relaxed text-ink-secondary">
+							Coba kata kunci lain atau lihat semua menu yang tersedia.
 						</p>
 						<button
 							type="button"
@@ -182,13 +190,13 @@
 								searchQuery = '';
 								activeFilter = 'all';
 							}}
-							class="motion-micro mt-4 min-h-11 rounded-full border border-border-hairline bg-surface-card px-5 py-2 text-xs font-bold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.97]"
+							class="motion-micro mt-4 min-h-11 rounded-full bg-surface-card px-5 py-2 text-xs font-bold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.97]"
 						>
-							Tampilkan Semua Menu
+							Lihat Semua Menu
 						</button>
 					</div>
 				{:else}
-					<div class="space-y-3">
+					<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-5">
 						{#each filteredItems as item (item.id)}
 							<MenuItemCard {item} />
 						{/each}
@@ -197,17 +205,19 @@
 			</section>
 
 			<!-- Quick Review -->
-			<QuickReviewCard {cafe} />
+			<div class="mx-auto max-w-2xl">
+				<QuickReviewCard {cafe} />
+			</div>
 
 			<!-- Intentional Footer -->
-			<footer class="border-t border-border-hairline pt-5 pb-4 text-center">
+			<footer class="border-t border-border-hairline pt-6 pb-4 text-center">
 				<p class="text-xs font-semibold text-ink-muted">
 					Powered by <span class="font-extrabold text-ink-primary">MejaQR</span>
 				</p>
 				<div class="mt-3">
 					<a
 						href="/dashboard"
-						class="motion-micro inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border-hairline bg-surface-card px-4 py-1.5 text-xs font-bold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.97]"
+						class="motion-micro inline-flex min-h-10 items-center gap-1.5 rounded-full bg-surface-card px-4 py-1.5 text-xs font-bold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.97]"
 					>
 						<SlidersHorizontal class="h-3.5 w-3.5" />
 						<span>Dashboard Owner</span>

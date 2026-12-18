@@ -17,7 +17,7 @@
 	aria-label="Filter kategori menu"
 	class="sticky top-0 z-20 border-b border-border-hairline bg-surface-page/95 backdrop-blur-sm"
 >
-	<div class="mx-auto flex max-w-lg items-center gap-2 overflow-x-auto px-4 py-3 pr-8 no-scrollbar">
+	<div class="mx-auto flex max-w-5xl items-center gap-2 overflow-x-auto px-4 py-3 pr-8 no-scrollbar md:px-6 md:pr-6 lg:flex-wrap lg:overflow-x-visible lg:px-8">
 		<button
 			type="button"
 			aria-pressed={activeFilter === 'all'}

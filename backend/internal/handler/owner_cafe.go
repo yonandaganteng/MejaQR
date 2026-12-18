@@ -41,6 +41,7 @@ type updateCafeRequest struct {
 	Description       *string               `json:"description"`
 	LogoURL           *string               `json:"logo_url"`
 	WhatsappNumber    *string               `json:"whatsapp_number"`
+	InstagramURL      *string               `json:"instagram_url"`
 	GoogleMapsURL     *string               `json:"google_maps_url"`
 	GoogleReviewURL   *string               `json:"google_review_url"`
 	GoogleRating      *float64              `json:"google_rating"`
@@ -48,6 +49,10 @@ type updateCafeRequest struct {
 	Timezone          *string               `json:"timezone"`
 	IsForceClosed     *bool                 `json:"is_force_closed"`
 	OperatingHours    *model.OperatingHours `json:"operating_hours"`
+	PromoActive       *bool                 `json:"promo_active"`
+	PromoTitle        *string               `json:"promo_title"`
+	PromoDescription  *string               `json:"promo_description"`
+	PromoImageURL     *string               `json:"promo_image_url"`
 }
 
 func (h *OwnerCafeHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -77,6 +82,7 @@ func (h *OwnerCafeHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Description:       req.Description,
 		LogoURL:           req.LogoURL,
 		WhatsappNumber:    req.WhatsappNumber,
+		InstagramURL:      req.InstagramURL,
 		GoogleMapsURL:     req.GoogleMapsURL,
 		GoogleReviewURL:   req.GoogleReviewURL,
 		GoogleRating:      req.GoogleRating,
@@ -84,6 +90,10 @@ func (h *OwnerCafeHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Timezone:          req.Timezone,
 		IsForceClosed:     req.IsForceClosed,
 		OperatingHours:    req.OperatingHours,
+		PromoActive:       req.PromoActive,
+		PromoTitle:        req.PromoTitle,
+		PromoDescription:  req.PromoDescription,
+		PromoImageURL:     req.PromoImageURL,
 	})
 	if errors.Is(err, repository.ErrNotFound) {
 		WriteError(w, http.StatusNotFound, "kafe tidak ditemukan")
