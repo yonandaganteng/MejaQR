@@ -2,15 +2,43 @@
 	import {
 		ArrowRight,
 		CheckCircle2,
-		Store,
+		QrCode,
+		Smartphone,
+		ToggleRight,
 		Zap
 	} from '@lucide/svelte';
 	import SoldOutSwitch from '#lib/components/dashboard/SoldOutSwitch.svelte';
 	import FeatureCardDeal from '#lib/components/ui/FeatureCardDeal.svelte';
+	import HeroCafeStage from '#lib/components/ui/HeroCafeStage.svelte';
 	import MejaQrLogo from '#lib/components/ui/MejaQrLogo.svelte';
 	import PhoneShowcaseCarousel from '#lib/components/ui/PhoneShowcaseCarousel.svelte';
 
 	let demoSoldOut = $state(false);
+	let scrollY = $state(0);
+	let reducedMotion = $state(false);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+		reducedMotion = mq.matches;
+		const onChange = (ev: MediaQueryListEvent) => {
+			reducedMotion = ev.matches;
+		};
+		mq.addEventListener('change', onChange);
+		return () => mq.removeEventListener('change', onChange);
+	});
+
+	let navFadeT = $derived(Math.min(1, Math.max(0, scrollY / 140)));
+	let navOpacity = $derived(1 - navFadeT);
+	let navOffsetRem = $derived(reducedMotion ? 0 : -navFadeT * 0.75);
+	let navHidden = $derived(navOpacity <= 0.05);
+	let navStyle = $derived(
+		`opacity: ${navOpacity.toFixed(3)}; transform: translate3d(0, ${navOffsetRem.toFixed(3)}rem, 0); transition: ${
+			reducedMotion
+				? 'none'
+				: 'opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out)'
+		};`
+	);
 
 	const cafeMarks = [
 		'Kopi Senja',
@@ -20,6 +48,8 @@
 		'Halaman Barat'
 	];
 </script>
+
+<svelte:window bind:scrollY={scrollY} />
 
 <svelte:head>
 	<title>MejaQR · Menu Digital QR untuk Kafe Lokal</title>
@@ -37,85 +67,126 @@
 		Lewati ke konten
 	</a>
 
-	<!-- Navigation -->
-	<header class="sticky top-0 z-30 border-b border-border-hairline/70 bg-surface-page/90 backdrop-blur-md">
+	<!-- Transparent Fade-Out Navbar -->
+	<header
+		aria-hidden={navHidden ? 'true' : undefined}
+		inert={navHidden}
+		class={`fixed inset-x-0 top-0 z-50 border-b-0 bg-transparent shadow-none ${
+			navHidden ? 'pointer-events-none' : ''
+		}`}
+		style={navStyle}
+	>
 		<div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
-			<a href="/" class="inline-flex items-center">
-				<MejaQrLogo size="sm" />
+			<a href="/" class="inline-flex shrink-0 items-center gap-2.5">
+				<MejaQrLogo size="sm" onDark={true} showWordmark={false} />
+				<span class="text-base font-extrabold tracking-tight text-ink-on-dark">
+					MejaQR<span class="text-hero-accent">.</span>
+				</span>
 			</a>
 
-			<nav aria-label="Navigasi halaman" class="hidden items-center gap-7 md:flex">
-				<a href="#tentang" class="motion-micro text-sm font-semibold text-ink-secondary hover:text-ink-primary">
-					Tentang
-				</a>
-				<a href="#kecepatan" class="motion-micro text-sm font-semibold text-ink-secondary hover:text-ink-primary">
-					Kecepatan
-				</a>
-				<a href="#fitur" class="motion-micro text-sm font-semibold text-ink-secondary hover:text-ink-primary">
+			<nav aria-label="Navigasi halaman" class="flex items-center gap-4 sm:gap-6 lg:gap-7">
+				<a href="#fitur" class="motion-micro hidden text-sm font-semibold text-hero-ink-muted hover:text-ink-on-dark md:inline">
 					Fitur
 				</a>
-				<a href="#pratinjau" class="motion-micro text-sm font-semibold text-ink-secondary hover:text-ink-primary">
-					Pratinjau
+				<a href="#pratinjau" class="motion-micro hidden text-sm font-semibold text-hero-ink-muted hover:text-ink-on-dark md:inline">
+					Preview
+				</a>
+				<a href="/haziqcoffee" class="motion-micro hidden text-sm font-semibold text-hero-ink-muted hover:text-ink-on-dark sm:inline">
+					Contoh Menu
+				</a>
+				<a
+					href="/login"
+					class="motion-micro inline-flex min-h-10 items-center justify-center rounded-full border border-hero-border bg-hero-surface px-5 py-2 text-xs font-extrabold text-ink-on-dark hover:border-hero-accent hover:text-hero-accent active:scale-[0.97]"
+				>
+					Masuk
 				</a>
 			</nav>
-
-			<a
-				href="/login"
-				class="motion-micro inline-flex min-h-10 items-center justify-center rounded-full bg-surface-card px-5 py-2 text-xs font-extrabold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.97]"
-			>
-				Masuk
-			</a>
 		</div>
 	</header>
 
 	<main id="main-content">
-		<!-- Hero -->
-		<section aria-label="Pengantar MejaQR" class="mx-auto max-w-6xl px-4 pt-16 pb-14 md:px-6 lg:px-8 lg:pt-24 lg:pb-20">
-			<div class="mx-auto max-w-4xl text-center">
-				<p class="inline-flex items-center gap-2 rounded-full bg-surface-featured px-4 py-1.5 text-xs font-bold text-action-accent-ink">
-					<Store class="h-3.5 w-3.5 text-action-primary" />
-					<span>Menu digital untuk kafe lokal</span>
-				</p>
+		<!-- Dark Roasted Espresso Split Hero -->
+		<section
+			aria-label="Pengantar MejaQR"
+			class="hero-grain relative overflow-hidden bg-hero-bg text-ink-on-dark"
+		>
+			<div class="mx-auto max-w-6xl px-4 pt-24 pb-16 md:px-6 md:pt-28 lg:px-8 lg:pt-28 lg:pb-24">
+				<div class="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.42fr_0.58fr] lg:gap-12">
+					<!-- Kolom Kiri (~42%) -->
+					<div class="min-w-0">
+						<p class="font-mono-token inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-hero-ink-muted">
+							<span aria-hidden="true" class="inline-block h-px w-6 bg-hero-accent"></span>
+							<span>Menu digital untuk kafe lokal</span>
+						</p>
 
-				<h1 class="mt-6 text-4xl font-extrabold leading-[1.06] tracking-tight text-ink-primary sm:text-5xl lg:text-6xl">
-					Menu kafe rapi, siap discan dari meja.
-				</h1>
+						<h1 class="mt-6 text-5xl font-bold leading-[0.98] tracking-tight text-ink-on-dark sm:text-6xl lg:text-[4.25rem]">
+							<span class="block">Sajikan</span>
+							<span class="block">Menu Lebih</span>
+							<span class="block text-hero-accent">Tanpa Ribet.</span>
+						</h1>
 
-				<p class="mx-auto mt-5 max-w-[54ch] text-base leading-relaxed text-ink-secondary sm:text-lg">
-					Tanpa install aplikasi, tanpa login pelanggan. Ada menu yang habis? Tinggal geser sekali dari HP.
-				</p>
+						<p class="mt-6 max-w-[42ch] text-base leading-relaxed text-hero-ink-muted">
+							Ganti buku menu kertas jadi katalog QR yang hangat, cepat dibuka di HP, dan stoknya bisa diubah 1-klik dari kasir.
+						</p>
 
-				<div class="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
-					<a
-						href="/login"
-						class="motion-micro inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-action-primary px-7 py-3 text-sm font-extrabold text-ink-on-dark shadow-raised hover:bg-action-primary-hover active:scale-[0.98] sm:w-auto"
-					>
-						<span>Buat Menu Gratis</span>
-						<ArrowRight class="h-4 w-4" />
-					</a>
+						<div class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+							<a
+								href="/login"
+								class="motion-micro inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-hero-accent px-7 py-3 text-sm font-extrabold text-hero-bg shadow-raised hover:bg-hero-accent-hover active:scale-[0.98] sm:w-auto"
+							>
+								<span>Buat Menu Gratis</span>
+								<ArrowRight class="h-4 w-4" />
+							</a>
 
-					<a
-						href="/haziqcoffee"
-						class="motion-micro inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-surface-card px-7 py-3 text-sm font-bold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.98] sm:w-auto"
-					>
-						<span>Lihat Contoh Menu</span>
-					</a>
+							<a
+								href="/haziqcoffee"
+								class="motion-micro inline-flex min-h-12 w-full items-center justify-center rounded-full border border-hero-border px-6 py-3 text-sm font-bold text-ink-on-dark hover:border-hero-accent/70 hover:bg-hero-surface active:scale-[0.98] sm:w-auto"
+							>
+								Lihat Contoh Menu
+							</a>
+						</div>
+
+						<div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-medium text-hero-ink-muted">
+							<span class="inline-flex items-center gap-1.5">
+								<Smartphone class="h-3.5 w-3.5 text-hero-accent" />
+								<span>Tanpa install aplikasi</span>
+							</span>
+							<span class="inline-flex items-center gap-1.5">
+								<ToggleRight class="h-3.5 w-3.5 text-hero-accent" />
+								<span>Update stok instan</span>
+							</span>
+							<span class="inline-flex items-center gap-1.5">
+								<QrCode class="h-3.5 w-3.5 text-hero-accent" />
+								<span>QR sekali cetak</span>
+							</span>
+						</div>
+					</div>
+
+					<!-- Kolom Kanan (~58%): Interactive Cafe Stage -->
+					<div class="min-w-0">
+						<HeroCafeStage />
+					</div>
+				</div>
+
+				<!-- Local Cafe Placeholders -->
+				<div class="mt-14 border-t border-hero-border pt-7 lg:mt-18">
+					<div class="flex flex-col items-center justify-between gap-4 sm:flex-row">
+						<p class="font-mono-token text-[11px] uppercase tracking-[0.12em] text-hero-ink-muted/80">
+							Dirancang untuk kafe & kedai kopi lokal
+						</p>
+						<div class="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 sm:justify-end">
+							{#each cafeMarks as mark (mark)}
+								<span class="text-xs font-bold tracking-tight text-hero-ink-muted/90 sm:text-sm">
+									{mark}
+								</span>
+							{/each}
+						</div>
+					</div>
 				</div>
 			</div>
 
-			<!-- Local Cafe Placeholders -->
-			<div class="mt-16 border-t border-border-hairline/80 pt-9 lg:mt-20">
-				<p class="text-center text-xs font-semibold tracking-wide text-ink-muted">
-					Dirancang untuk kafe dan kedai kopi lokal
-				</p>
-				<div class="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 sm:gap-x-12">
-					{#each cafeMarks as mark (mark)}
-						<span class="text-sm font-extrabold tracking-tight text-ink-secondary/75 sm:text-base">
-							{mark}
-						</span>
-					{/each}
-				</div>
-			</div>
+			<!-- Smooth Fade Transition back to Cream Landing Page -->
+			<div aria-hidden="true" class="hero-fade-to-page pointer-events-none h-16 w-full sm:h-20"></div>
 		</section>
 
 		<!-- Value Proposition -->
