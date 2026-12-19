@@ -39,13 +39,21 @@ func Load() (*Config, error) {
 	ttlHours := getEnvInt("JWT_TTL_HOURS", 168)
 	maxUploadMB := getEnvInt("MAX_UPLOAD_MB", 5)
 
-	originsRaw := getEnvOrDefault("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+	originsRaw := strings.TrimSpace(os.Getenv("ALLOWED_ORIGINS"))
+	if originsRaw == "" {
+		originsRaw = getEnvOrDefault("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+	}
 	var origins []string
 	for _, item := range strings.Split(originsRaw, ",") {
-		trimmed := strings.TrimSpace(item)
+		trimmed := strings.TrimRight(strings.TrimSpace(item), "/")
 		if trimmed != "" {
 			origins = append(origins, trimmed)
 		}
+	}
+
+	defaultUploadDir := "./uploads"
+	if strings.TrimSpace(os.Getenv("VERCEL")) != "" {
+		defaultUploadDir = "/tmp/uploads"
 	}
 
 	return &Config{
@@ -57,7 +65,7 @@ func Load() (*Config, error) {
 		JWTTTL:             time.Duration(ttlHours) * time.Hour,
 		CookieSecure:       getEnvBool("COOKIE_SECURE", false),
 		CORSAllowedOrigins: origins,
-		UploadDir:          getEnvOrDefault("UPLOAD_DIR", "./uploads"),
+		UploadDir:          getEnvOrDefault("UPLOAD_DIR", defaultUploadDir),
 		MaxUploadBytes:     int64(maxUploadMB) * 1024 * 1024,
 	}, nil
 }

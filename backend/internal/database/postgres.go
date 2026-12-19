@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -20,10 +22,17 @@ func NewPostgresPool(ctx context.Context, databaseURL string, simpleProtocol boo
 		cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 	}
 
-	cfg.MaxConns = 10
-	cfg.MinConns = 1
-	cfg.MaxConnLifetime = 30 * time.Minute
-	cfg.MaxConnIdleTime = 5 * time.Minute
+	if strings.TrimSpace(os.Getenv("VERCEL")) != "" {
+		cfg.MaxConns = 4
+		cfg.MinConns = 0
+		cfg.MaxConnLifetime = 15 * time.Minute
+		cfg.MaxConnIdleTime = 2 * time.Minute
+	} else {
+		cfg.MaxConns = 10
+		cfg.MinConns = 1
+		cfg.MaxConnLifetime = 30 * time.Minute
+		cfg.MaxConnIdleTime = 5 * time.Minute
+	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
