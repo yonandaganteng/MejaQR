@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/mejaqr/backend/internal/model"
-	"github.com/mejaqr/backend/internal/repository"
-	"github.com/mejaqr/backend/internal/service"
+	"github.com/mejaqr/backend/pkg/model"
+	"github.com/mejaqr/backend/pkg/repository"
+	"github.com/mejaqr/backend/pkg/service"
 )
 
 type PublicHandler struct {

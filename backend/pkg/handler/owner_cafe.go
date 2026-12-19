@@ -4,9 +4,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/mejaqr/backend/internal/middleware"
-	"github.com/mejaqr/backend/internal/model"
-	"github.com/mejaqr/backend/internal/repository"
+	"github.com/mejaqr/backend/pkg/middleware"
+	"github.com/mejaqr/backend/pkg/model"
+	"github.com/mejaqr/backend/pkg/repository"
 )
 
 type OwnerCafeHandler struct {

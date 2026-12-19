@@ -8,11 +8,11 @@ import (
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mejaqr/backend/internal/config"
-	"github.com/mejaqr/backend/internal/handler"
-	"github.com/mejaqr/backend/internal/middleware"
-	"github.com/mejaqr/backend/internal/repository"
-	"github.com/mejaqr/backend/internal/service"
+	"github.com/mejaqr/backend/pkg/config"
+	"github.com/mejaqr/backend/pkg/handler"
+	"github.com/mejaqr/backend/pkg/middleware"
+	"github.com/mejaqr/backend/pkg/repository"
+	"github.com/mejaqr/backend/pkg/service"
 )
 
 func isOriginAllowed(origin string, allowed []string) bool {

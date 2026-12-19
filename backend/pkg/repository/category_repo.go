@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mejaqr/backend/internal/model"
+	"github.com/mejaqr/backend/pkg/model"
 )
 
 type CategoryRepository struct {

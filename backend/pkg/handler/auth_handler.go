@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mejaqr/backend/internal/middleware"
-	"github.com/mejaqr/backend/internal/repository"
-	"github.com/mejaqr/backend/internal/service"
+	"github.com/mejaqr/backend/pkg/middleware"
+	"github.com/mejaqr/backend/pkg/repository"
+	"github.com/mejaqr/backend/pkg/service"
 )
 
 type AuthHandler struct {

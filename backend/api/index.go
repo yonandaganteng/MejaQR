@@ -7,10 +7,10 @@ import (
 	"os"
 	"sync"
 
-	"github.com/mejaqr/backend/internal/config"
-	"github.com/mejaqr/backend/internal/database"
-	apihandler "github.com/mejaqr/backend/internal/handler"
-	"github.com/mejaqr/backend/internal/server"
+	"github.com/mejaqr/backend/pkg/config"
+	"github.com/mejaqr/backend/pkg/database"
+	apihandler "github.com/mejaqr/backend/pkg/handler"
+	"github.com/mejaqr/backend/pkg/server"
 )
 
 var (

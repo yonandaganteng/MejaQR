@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mejaqr/backend/internal/service"
+	"github.com/mejaqr/backend/pkg/service"
 )
 
 const AuthCookieName = "mejaqr_token"

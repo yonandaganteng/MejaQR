@@ -3,8 +3,8 @@ package handler
 import (
 	"net/http"
 
-	"github.com/mejaqr/backend/internal/middleware"
-	"github.com/mejaqr/backend/internal/service"
+	"github.com/mejaqr/backend/pkg/middleware"
+	"github.com/mejaqr/backend/pkg/service"
 )
 
 type UploadHandler struct {

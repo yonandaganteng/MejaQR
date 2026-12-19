@@ -10,9 +10,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mejaqr/backend/internal/config"
-	"github.com/mejaqr/backend/internal/database"
-	"github.com/mejaqr/backend/internal/server"
+	"github.com/mejaqr/backend/pkg/config"
+	"github.com/mejaqr/backend/pkg/database"
+	"github.com/mejaqr/backend/pkg/server"
 )
 
 func main() {

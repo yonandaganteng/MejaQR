@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mejaqr/backend/internal/model"
+	"github.com/mejaqr/backend/pkg/model"
 )
 
 type OpenStatus struct {

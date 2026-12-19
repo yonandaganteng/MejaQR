@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/mejaqr/backend/internal/middleware"
-	"github.com/mejaqr/backend/internal/repository"
+	"github.com/mejaqr/backend/pkg/middleware"
+	"github.com/mejaqr/backend/pkg/repository"
 )
 
 type OwnerCategoryHandler struct {
