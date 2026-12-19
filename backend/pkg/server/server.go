@@ -70,7 +70,7 @@ func NewHandler(cfg *config.Config, pool *pgxpool.Pool) http.Handler {
 		AllowOriginFunc: func(_ *http.Request, origin string) bool {
 			return isOriginAllowed(origin, cfg.CORSAllowedOrigins)
 		},
-		AllowedMethods:   []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "If-None-Match"},
 		ExposedHeaders:   []string{"ETag", "Cache-Control"},
 		AllowCredentials: true,

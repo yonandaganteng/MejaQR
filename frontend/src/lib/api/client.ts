@@ -33,7 +33,7 @@ export class ApiError extends Error {
 }
 
 export function getApiBaseUrl(): string {
-	return (PUBLIC_API_URL || DEFAULT_API_BASE).replace(/\/+$/, '');
+	return (PUBLIC_API_URL || DEFAULT_API_BASE).trim().replace(/\/+$/, '');
 }
 
 export function getBackendOrigin(): string {
@@ -112,7 +112,7 @@ async function requestJSON<T>(path: string, opts: RequestOptions = {}): Promise<
 		res = await fetcher(`${getApiBaseUrl()}${path}`, {
 			method: opts.method ?? 'GET',
 			headers,
-			credentials: opts.auth ? 'include' : 'same-origin',
+			credentials: 'same-origin',
 			body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
 		});
 	} catch {
@@ -292,7 +292,7 @@ export async function uploadOwnerImage(
 		res = await fetch(`${getApiBaseUrl()}/owner/uploads/image`, {
 			method: 'POST',
 			headers,
-			credentials: 'include',
+			credentials: 'same-origin',
 			body: form
 		});
 	} catch {
