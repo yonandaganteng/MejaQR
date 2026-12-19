@@ -50,6 +50,7 @@
 	import QrGeneratorCard from '#lib/components/dashboard/QrGeneratorCard.svelte';
 	import SoldOutSwitch from '#lib/components/dashboard/SoldOutSwitch.svelte';
 	import Listbox, { type ListboxOption } from '#lib/components/ui/Listbox.svelte';
+	import MejaQrLogo from '#lib/components/ui/MejaQrLogo.svelte';
 	import MeniscusTabBar, { type MeniscusTabItem } from '#lib/components/ui/MeniscusTabBar.svelte';
 	import { formatIDR } from '#lib/utils/currency';
 	import { computeOpenStatus } from '#lib/utils/open-status';
@@ -1244,6 +1245,13 @@
 					</form>
 				</section>
 			{/if}
+
+			<footer class="pt-4 text-center">
+				<p class="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-ink-muted">
+					<span>Powered by</span>
+					<MejaQrLogo size="xs" />
+				</p>
+			</footer>
 		</main>
 
 		<!-- Meniscus Liquid Bottom Navigation -->

@@ -6,10 +6,9 @@
 		CheckCircle2,
 		Eye,
 		EyeOff,
-		QrCode,
-		Star,
-		User
+		Star
 	} from '@lucide/svelte';
+	import MejaQrLogo from '#lib/components/ui/MejaQrLogo.svelte';
 	import {
 		ApiError,
 		fetchAuthMe,
@@ -97,11 +96,9 @@
 		</div>
 
 		<div class="mx-auto my-8 w-full max-w-md">
-			<!-- Ikon User dalam lingkaran lembut -->
-			<div
-				class="flex h-14 w-14 items-center justify-center rounded-full border border-border-hairline bg-surface-subtle text-action-primary shadow-card"
-			>
-				<User class="h-6 w-6" />
+			<!-- Logo Brand MejaQR -->
+			<div>
+				<MejaQrLogo size="lg" />
 			</div>
 
 			<h1 class="mt-5 text-3xl font-extrabold tracking-tight text-ink-primary sm:text-4xl">
@@ -252,8 +249,9 @@
 			</p>
 		</div>
 
-		<p class="text-center text-xs font-semibold text-ink-muted lg:text-left">
-			Powered by <span class="font-extrabold text-ink-primary">MejaQR</span>
+		<p class="flex items-center justify-center gap-1.5 text-xs font-semibold text-ink-muted lg:justify-start">
+			<span>Powered by</span>
+			<MejaQrLogo size="xs" />
 		</p>
 	</section>
 
@@ -267,10 +265,10 @@
 		>
 			<div class="flex items-center justify-between gap-3">
 				<span
-					class="inline-flex items-center gap-2 rounded-full border border-border-hairline bg-surface-card/90 px-3.5 py-1.5 text-xs font-extrabold text-ink-primary shadow-card"
+					class="inline-flex items-center gap-2 rounded-full border border-border-hairline bg-surface-card/90 px-3.5 py-1.5 text-xs font-bold text-ink-primary shadow-card"
 				>
-					<QrCode class="h-4 w-4 text-action-primary" />
-					<span>MejaQR untuk Kafe Lokal</span>
+					<MejaQrLogo size="xs" />
+					<span class="text-ink-secondary">untuk Kafe Lokal</span>
 				</span>
 
 				<span class="text-xs font-bold text-ink-secondary">

@@ -1,19 +1,14 @@
 <script lang="ts">
 	import {
 		ArrowRight,
-		Ban,
 		CheckCircle2,
-		Flame,
-		MessageSquareHeart,
-		QrCode,
-		Smartphone,
-		Sparkles,
-		Star,
 		Store,
-		ToggleRight,
 		Zap
 	} from '@lucide/svelte';
 	import SoldOutSwitch from '#lib/components/dashboard/SoldOutSwitch.svelte';
+	import FeatureCardDeal from '#lib/components/ui/FeatureCardDeal.svelte';
+	import MejaQrLogo from '#lib/components/ui/MejaQrLogo.svelte';
+	import PhoneShowcaseCarousel from '#lib/components/ui/PhoneShowcaseCarousel.svelte';
 
 	let demoSoldOut = $state(false);
 
@@ -23,30 +18,6 @@
 		'Kedai Sore',
 		'Toko Kopi Pagi',
 		'Halaman Barat'
-	];
-
-	const previewItems = [
-		{
-			name: 'Es Kopi Senja',
-			price: 'Rp24.000',
-			img: '/images/menu/iced-coffee.svg',
-			best: true,
-			soldOut: false
-		},
-		{
-			name: 'Matcha Oat Latte',
-			price: 'Rp32.000',
-			img: '/images/menu/matcha.svg',
-			best: false,
-			soldOut: false
-		},
-		{
-			name: 'Butter Croissant',
-			price: 'Rp26.000',
-			img: '/images/menu/croissant.svg',
-			best: false,
-			soldOut: true
-		}
 	];
 </script>
 
@@ -69,11 +40,8 @@
 	<!-- Navigation -->
 	<header class="sticky top-0 z-30 border-b border-border-hairline/70 bg-surface-page/90 backdrop-blur-md">
 		<div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
-			<a href="/" class="inline-flex items-center gap-2.5 text-ink-primary">
-				<span class="flex h-9 w-9 items-center justify-center rounded-xl bg-action-primary text-ink-on-dark shadow-card">
-					<QrCode class="h-4.5 w-4.5" />
-				</span>
-				<span class="text-base font-extrabold tracking-tight">MejaQR</span>
+			<a href="/" class="inline-flex items-center">
+				<MejaQrLogo size="sm" />
 			</a>
 
 			<nav aria-label="Navigasi halaman" class="hidden items-center gap-7 md:flex">
@@ -127,7 +95,7 @@
 					</a>
 
 					<a
-						href="/kopi-senja"
+						href="/haziqcoffee"
 						class="motion-micro inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-surface-card px-7 py-3 text-sm font-bold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.98] sm:w-auto"
 					>
 						<span>Lihat Contoh Menu</span>
@@ -239,193 +207,17 @@
 			</div>
 		</section>
 
-		<!-- Grid Fitur (Asymmetric Bento) -->
-		<section id="fitur" aria-label="Fitur utama MejaQR" class="mx-auto max-w-6xl px-4 py-16 md:px-6 lg:px-8 lg:py-24">
-			<div class="max-w-2xl">
-				<p class="text-xs font-extrabold uppercase tracking-wider text-action-primary">
-					Fitur utama
-				</p>
-				<h2 class="mt-3 text-3xl font-extrabold leading-[1.12] tracking-tight text-ink-primary sm:text-4xl">
-					Pas buat kebutuhan kafe sehari-hari.
-				</h2>
-				<p class="mt-3 max-w-[60ch] text-base leading-relaxed text-ink-secondary">
-					Tanpa menu ribet yang jarang dipakai. Fokus ke hal yang bikin tamu betah dan operasional rapi.
-				</p>
-			</div>
+		<!-- Fitur Utama Owner (Scroll-Driven Card Deal) -->
+		<FeatureCardDeal id="fitur" />
 
-			<div class="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 lg:mt-12 lg:grid-cols-12 lg:gap-5">
-				<article class="rounded-3xl bg-surface-featured p-7 shadow-card lg:col-span-7 lg:p-8">
-					<span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-card text-action-primary shadow-card">
-						<Sparkles class="h-5 w-5" />
-					</span>
-					<h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-primary">Hero Promo</h3>
-					<p class="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-secondary">
-						Tampilkan promo musiman atau paket ngopi sore tepat di bagian atas katalog, lengkap dengan banner foto maupun teks hangat.
-					</p>
-				</article>
-
-				<article class="rounded-3xl bg-surface-card p-7 shadow-card lg:col-span-5 lg:p-8">
-					<span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-subtle text-action-primary">
-						<ArrowRight class="h-5 w-5" />
-					</span>
-					<h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-primary">Reservasi WA & IG</h3>
-					<p class="mt-2 max-w-[46ch] text-sm leading-relaxed text-ink-secondary">
-						Sediakan tombol reservasi langsung ke WhatsApp kafe, Google Maps, dan tautan Instagram dalam satu kepala halaman.
-					</p>
-				</article>
-
-				<article class="rounded-3xl bg-surface-card p-7 shadow-card lg:col-span-5 lg:p-8">
-					<span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-subtle text-action-primary">
-						<ToggleRight class="h-5 w-5" />
-					</span>
-					<h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-primary">Toggle Habis / Ada</h3>
-					<p class="mt-2 max-w-[46ch] text-sm leading-relaxed text-ink-secondary">
-						Bahan habis di tengah jam sibuk? Geser sekali dari HP, tamu langsung tahu mana yang siap dipesan.
-					</p>
-				</article>
-
-				<article class="rounded-3xl bg-surface-featured p-7 shadow-card lg:col-span-7 lg:p-8">
-					<span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-card text-action-primary shadow-card">
-						<QrCode class="h-5 w-5" />
-					</span>
-					<h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-primary">QR Siap Cetak</h3>
-					<p class="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-secondary">
-						Satu QR utama untuk meja, kasir, dan stiker kaca. Unduh langsung sebagai PNG siap cetak atau vektor SVG yang tajam di ukuran apa pun.
-					</p>
-				</article>
-
-				<article class="rounded-3xl bg-surface-card p-7 shadow-card lg:col-span-6 lg:p-8">
-					<span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-subtle text-action-primary">
-						<MessageSquareHeart class="h-5 w-5" />
-					</span>
-					<h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-primary">Filter Ulasan</h3>
-					<p class="mt-2 max-w-[50ch] text-sm leading-relaxed text-ink-secondary">
-						Rating 4 dan 5 bintang diarahkan ke Google Maps kafe. Masukan 1 sampai 3 bintang masuk privat supaya bisa langsung dibenahi.
-					</p>
-				</article>
-
-				<article class="rounded-3xl bg-surface-card p-7 shadow-card lg:col-span-6 lg:p-8">
-					<span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-subtle text-action-primary">
-						<Smartphone class="h-5 w-5" />
-					</span>
-					<h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-primary">Mobile-First</h3>
-					<p class="mt-2 max-w-[50ch] text-sm leading-relaxed text-ink-secondary">
-						Tipografi besar dan kontras nyaman dibaca satu tangan di bawah cahaya kafe maupun terik luar ruangan, tetap rapi di tablet dan desktop.
-					</p>
-				</article>
-			</div>
-		</section>
-
-		<!-- Preview Tampilan / Tema Warm Latte -->
-		<section id="pratinjau" aria-label="Pratinjau tampilan Warm Latte" class="mx-auto max-w-6xl px-4 py-12 md:px-6 lg:px-8 lg:py-20">
-			<div class="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
-				<div>
-					<p class="text-xs font-extrabold uppercase tracking-wider text-action-primary">
-						Tema Warm Latte
-					</p>
-					<h2 class="mt-4 text-3xl font-extrabold leading-[1.12] tracking-tight text-ink-primary sm:text-4xl">
-						Hangat dilihat, nyaman dipindai.
-					</h2>
-					<p class="mt-4 max-w-[56ch] text-base leading-relaxed text-ink-secondary">
-						Perpaduan krem susu, oat milk, dan tinta espresso yang lembut bikin katalog menu terasa nyambung dengan suasana kafe artisan lokal.
-					</p>
-
-					<a
-						href="/kopi-senja"
-						class="motion-micro mt-7 inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-card px-6 py-2.5 text-sm font-extrabold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.98]"
-					>
-						<span>Buka /kopi-senja</span>
-						<ArrowRight class="h-4 w-4 text-action-primary" />
-					</a>
-				</div>
-
-				<!-- Lightweight Phone Mockup -->
-				<div class="mx-auto w-full max-w-xs rounded-3xl bg-surface-ink p-2.5 shadow-floating">
-					<div class="overflow-hidden rounded-2xl bg-surface-page">
-						<!-- Mini Status Bar -->
-						<div class="flex items-center justify-between bg-surface-ink px-3.5 py-2 text-xs text-ink-on-dark">
-							<span class="inline-flex items-center gap-1 rounded-full bg-status-open-bg px-2 py-0.5 font-bold">
-								Buka
-							</span>
-							<span class="text-ink-on-dark-muted tabular-nums">Tutup 22:00</span>
-						</div>
-
-						<!-- Mini Cafe Header -->
-						<div class="bg-surface-card px-4 py-4">
-							<p class="text-lg font-extrabold tracking-tight text-ink-primary">Kopi Senja</p>
-							<p class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-ink-secondary tabular-nums">
-								<Star class="h-3.5 w-3.5 fill-star-filled text-star-filled" />
-								<span>4.9 · 08:00 - 22:00</span>
-							</p>
-
-							<div class="mt-3 flex gap-1.5">
-								<span class="rounded-full bg-action-primary px-3 py-1 text-xs font-bold text-ink-on-dark">
-									Semua
-								</span>
-								<span class="rounded-full bg-surface-featured px-3 py-1 text-xs font-bold text-action-accent-ink">
-									Best Seller
-								</span>
-								<span class="rounded-full bg-surface-subtle px-3 py-1 text-xs font-bold text-ink-secondary">
-									Kopi
-								</span>
-							</div>
-						</div>
-
-						<!-- Mini Menu Items -->
-						<div class="space-y-2.5 p-3.5">
-							{#each previewItems as item (item.name)}
-								<div
-									class={`flex items-center gap-3 rounded-2xl p-2.5 ${
-										item.soldOut
-											? 'bg-surface-soldout'
-											: item.best
-												? 'bg-surface-featured shadow-card'
-												: 'bg-surface-card shadow-card'
-									}`}
-								>
-									<img
-										src={item.img}
-										alt={item.name}
-										width="44"
-										height="44"
-										loading="lazy"
-										class={`h-11 w-11 shrink-0 rounded-xl object-cover ${
-											item.soldOut ? 'opacity-45 grayscale' : ''
-										}`}
-									/>
-
-									<div class="min-w-0 flex-1">
-										<div class="flex items-center justify-between gap-1.5">
-											<p
-												class={`truncate text-xs font-bold ${
-													item.soldOut ? 'text-ink-muted' : 'text-ink-primary'
-												}`}
-											>
-												{item.name}
-											</p>
-											{#if item.soldOut}
-												<span class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-status-closed-soft px-2 py-0.5 text-[10px] font-bold text-status-closed-ink">
-													<Ban class="h-2.5 w-2.5" />
-													<span>Habis</span>
-												</span>
-											{:else if item.best}
-												<Flame class="h-3.5 w-3.5 shrink-0 text-action-accent" />
-											{/if}
-										</div>
-										<p
-											class={`mt-0.5 text-xs font-extrabold tabular-nums ${
-												item.soldOut ? 'text-ink-muted' : 'text-ink-primary'
-											}`}
-										>
-											{item.price}
-										</p>
-									</div>
-								</div>
-							{/each}
-						</div>
-					</div>
-				</div>
-			</div>
+		<!-- Preview Tampilan / Phone Showcase Carousel -->
+		<section id="pratinjau" aria-label="Pratinjau tampilan mobile MejaQR" class="mx-auto max-w-6xl px-4 py-12 md:px-6 lg:px-8 lg:py-20">
+			<PhoneShowcaseCarousel
+				eyebrow="Pratinjau Mobile"
+				heading="Hangat dilihat, nyaman dipindai dari meja tamu sampai HP owner."
+				ctaHref="/haziqcoffee"
+				ctaLabel="Buka /haziqcoffee"
+			/>
 		</section>
 
 		<!-- Final CTA -->
@@ -448,10 +240,10 @@
 					</a>
 
 					<a
-						href="/kopi-senja"
+						href="/haziqcoffee"
 						class="motion-micro inline-flex min-h-12 w-full items-center justify-center rounded-full bg-surface-card px-7 py-3 text-sm font-bold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.98] sm:w-auto"
 					>
-						Intip Kopi Senja
+						Intip Haziq
 					</a>
 				</div>
 			</div>
@@ -463,15 +255,12 @@
 		<div class="mx-auto max-w-6xl px-4 py-10 md:px-6 lg:px-8">
 			<div class="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
 				<div>
-					<p class="inline-flex items-center gap-2 text-base font-extrabold tracking-tight text-ink-primary">
-						<QrCode class="h-4 w-4 text-action-primary" />
-						<span>MejaQR</span>
-					</p>
-					<p class="mt-1 text-xs text-ink-muted">Menu digital ringan untuk kafe lokal.</p>
+					<MejaQrLogo size="sm" />
+					<p class="mt-1.5 text-xs text-ink-muted">Menu digital ringan untuk kafe lokal.</p>
 				</div>
 
 				<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-bold text-ink-secondary">
-					<a href="/kopi-senja" class="motion-micro hover:text-ink-primary">Contoh Menu</a>
+					<a href="/haziqcoffee" class="motion-micro hover:text-ink-primary">Contoh Menu</a>
 					<a href="/login" class="motion-micro hover:text-ink-primary">Masuk</a>
 					<a href="/dashboard" class="motion-micro hover:text-ink-primary">Dashboard</a>
 				</div>

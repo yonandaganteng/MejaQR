@@ -12,69 +12,63 @@
 </script>
 
 <article
-	class={`flex h-full gap-4 rounded-2xl p-4 motion-micro lg:gap-5 lg:p-5 ${
+	class={`flex h-full flex-col rounded-2xl p-2.5 motion-micro sm:p-3 ${
 		item.is_sold_out
-			? 'bg-surface-soldout'
+			? 'bg-surface-soldout/80'
 			: item.is_best_seller
 				? 'bg-surface-featured shadow-card'
-				: 'bg-surface-card shadow-card'
+				: 'bg-surface-featured/75 hover:bg-surface-featured hover:shadow-card'
 	}`}
 >
-	<div
-		class="h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-surface-subtle lg:h-28 lg:w-28"
-	>
+	<div class="relative aspect-square w-full overflow-hidden rounded-xl bg-surface-card">
 		<img
 			src={resolveMediaUrl(item.image_url, '/images/menu/iced-coffee.svg')}
 			alt={item.name}
-			width="96"
-			height="96"
+			width="320"
+			height="320"
 			loading="lazy"
 			class={`h-full w-full object-cover ${item.is_sold_out ? 'opacity-45 grayscale' : ''}`}
 		/>
+
+		<!-- Cukup 1 badge kecil opsional: Best Seller atau Habis -->
+		{#if item.is_sold_out}
+			<span
+				class="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-status-closed-soft px-2.5 py-0.5 text-[11px] font-bold text-status-closed-ink shadow-card"
+			>
+				<Ban class="h-3 w-3" />
+				<span>Habis</span>
+			</span>
+		{:else if item.is_best_seller}
+			<span
+				class="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-surface-card/95 px-2.5 py-0.5 text-[11px] font-bold text-action-accent-ink shadow-card"
+			>
+				<Flame class="h-3 w-3 text-action-accent" />
+				<span>Best Seller</span>
+			</span>
+		{/if}
 	</div>
 
-	<div class="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
-		<div>
-			<div class="flex flex-wrap items-start justify-between gap-2">
-				<h3
-					class={`text-base font-bold leading-snug ${
-						item.is_sold_out ? 'text-ink-muted' : 'text-ink-primary'
-					}`}
-				>
-					{item.name}
-				</h3>
+	<div class="flex flex-1 flex-col px-0.5 pt-3 pb-1 text-left">
+		<h3
+			class={`text-sm font-extrabold leading-snug tracking-tight sm:text-base ${
+				item.is_sold_out ? 'text-ink-muted' : 'text-ink-primary'
+			}`}
+		>
+			{item.name}
+		</h3>
 
-				<!-- Cukup 1 penanda penting per kartu: Best Seller atau Habis -->
-				{#if item.is_sold_out}
-					<span
-						class="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-closed-border bg-status-closed-soft px-2.5 py-0.5 text-[11px] font-bold text-status-closed-ink"
-					>
-						<Ban class="h-3 w-3" />
-						<span>Habis</span>
-					</span>
-				{:else if item.is_best_seller}
-					<span
-						class="inline-flex shrink-0 items-center gap-1 rounded-full border border-border-featured bg-action-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-action-accent-ink"
-					>
-						<Flame class="h-3 w-3 text-action-accent" />
-						<span>Best Seller</span>
-					</span>
-				{/if}
-			</div>
+		{#if item.description}
+			<p class="mt-1 line-clamp-2 max-w-[65ch] text-xs leading-relaxed text-ink-secondary">
+				{item.description}
+			</p>
+		{/if}
 
-			{#if item.description}
-				<p class="mt-1.5 line-clamp-2 max-w-[65ch] text-xs leading-relaxed text-ink-secondary">
-					{item.description}
-				</p>
-			{/if}
-		</div>
-
-		<span
-			class={`text-base font-extrabold tabular-nums ${
+		<p
+			class={`mt-auto pt-2.5 text-sm font-extrabold tabular-nums sm:text-base ${
 				item.is_sold_out ? 'text-ink-muted' : 'text-ink-primary'
 			}`}
 		>
 			{formatIDR(item.price)}
-		</span>
+		</p>
 	</div>
 </article>
