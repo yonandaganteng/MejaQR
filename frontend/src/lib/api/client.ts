@@ -19,7 +19,9 @@ import type {
 	UploadedImageResponse
 } from '#lib/api/types';
 
-const DEFAULT_API_BASE = 'http://localhost:8080/api/v1';
+const DEV_API_BASE = 'http://localhost:8080/api/v1';
+const PROD_API_BASE = 'https://mejaqr-api-xi.vercel.app/api/v1';
+const DEFAULT_API_BASE = import.meta.env.DEV ? DEV_API_BASE : PROD_API_BASE;
 const TOKEN_STORAGE_KEY = 'mejaqr_owner_token';
 
 export class ApiError extends Error {
@@ -33,14 +35,21 @@ export class ApiError extends Error {
 }
 
 export function getApiBaseUrl(): string {
-	return (PUBLIC_API_URL || DEFAULT_API_BASE).trim().replace(/\/+$/, '');
+	const raw = (PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+	if (!raw) {
+		return DEFAULT_API_BASE;
+	}
+	if (import.meta.env.PROD && (raw.includes('localhost') || raw.includes('127.0.0.1'))) {
+		return PROD_API_BASE;
+	}
+	return raw;
 }
 
 export function getBackendOrigin(): string {
 	try {
 		return new URL(getApiBaseUrl()).origin;
 	} catch {
-		return 'http://localhost:8080';
+		return import.meta.env.DEV ? 'http://localhost:8080' : 'https://mejaqr-api-xi.vercel.app';
 	}
 }
 
