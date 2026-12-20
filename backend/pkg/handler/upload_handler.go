@@ -1,33 +1,55 @@
 package handler
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/mejaqr/backend/pkg/middleware"
+	"github.com/mejaqr/backend/pkg/repository"
 	"github.com/mejaqr/backend/pkg/service"
 )
 
+const defaultServerlessMaxUploadBytes int64 = 4 * 1024 * 1024
+
 type UploadHandler struct {
-	uploadRoot     string
+	media          *repository.MediaRepository
 	maxUploadBytes int64
 }
 
-func NewUploadHandler(uploadRoot string, maxUploadBytes int64) *UploadHandler {
+func NewUploadHandler(media *repository.MediaRepository, maxUploadBytes int64) *UploadHandler {
+	if maxUploadBytes <= 0 || maxUploadBytes > defaultServerlessMaxUploadBytes {
+		maxUploadBytes = defaultServerlessMaxUploadBytes
+	}
 	return &UploadHandler{
-		uploadRoot:     uploadRoot,
+		media:          media,
 		maxUploadBytes: maxUploadBytes,
 	}
 }
 
+type uploadImageResponse struct {
+	ID        string `json:"id"`
+	URL       string `json:"url"`
+	ImageURL  string `json:"image_url"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	SizeBytes int    `json:"size_bytes"`
+}
+
 func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := middleware.OwnerFromContext(r.Context()); !ok {
+	claims, ok := middleware.OwnerFromContext(r.Context())
+	if !ok {
 		WriteError(w, http.StatusUnauthorized, "autentikasi diperlukan")
 		return
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, h.maxUploadBytes)
 	if err := r.ParseMultipartForm(h.maxUploadBytes); err != nil {
-		WriteError(w, http.StatusBadRequest, "ukuran file melebihi batas maksimum")
+		WriteError(w, http.StatusRequestEntityTooLarge, "ukuran file melebihi batas maksimum 4 MB")
 		return
 	}
 
@@ -38,23 +60,81 @@ func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	kind := r.FormValue("type")
-	subDir := "menu"
-	maxWidth := 800
-	switch kind {
+	assetType := strings.ToLower(strings.TrimSpace(r.FormValue("type")))
+	maxWidth := 1000
+	switch assetType {
 	case "logo":
-		subDir = "cafes"
-		maxWidth = 400
+		maxWidth = 512
 	case "promo":
-		subDir = "promo"
-		maxWidth = 1200
+		maxWidth = 1000
+	default:
+		assetType = "menu"
+		maxWidth = 1000
 	}
 
-	result, err := service.ProcessAndSaveWebP(file, h.uploadRoot, subDir, maxWidth)
+	encoded, err := service.EncodeWebP(file, maxWidth)
 	if err != nil {
 		WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	WriteJSON(w, http.StatusCreated, result)
+	assetID := uuid.NewString()
+	cafeID := claims.CafeID
+	err = h.media.Create(r.Context(), repository.MediaAsset{
+		ID:          assetID,
+		CafeID:      &cafeID,
+		AssetType:   assetType,
+		ContentType: encoded.ContentType,
+		Data:        encoded.Data,
+		SizeBytes:   encoded.SizeBytes,
+	})
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "gagal menyimpan gambar ke database")
+		return
+	}
+
+	mediaURL := "/api/v1/media/" + assetID
+	WriteJSON(w, http.StatusCreated, uploadImageResponse{
+		ID:        assetID,
+		URL:       mediaURL,
+		ImageURL:  mediaURL,
+		Width:     encoded.Width,
+		Height:    encoded.Height,
+		SizeBytes: encoded.SizeBytes,
+	})
+}
+
+func (h *UploadHandler) ServeMedia(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	if _, err := uuid.Parse(id); err != nil {
+		WriteError(w, http.StatusNotFound, "media tidak ditemukan")
+		return
+	}
+
+	etag := fmt.Sprintf(`"%s"`, id)
+	if match := strings.TrimSpace(r.Header.Get("If-None-Match")); match != "" {
+		if match == etag || match == "W/"+etag || strings.Trim(match, `"`) == id {
+			w.Header().Set("ETag", etag)
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
+
+	asset, err := h.media.GetByID(r.Context(), id)
+	if errors.Is(err, repository.ErrNotFound) {
+		WriteError(w, http.StatusNotFound, "media tidak ditemukan")
+		return
+	}
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "gagal memuat media")
+		return
+	}
+
+	w.Header().Set("Content-Type", asset.ContentType)
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Content-Length", strconv.Itoa(len(asset.Data)))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(asset.Data)
 }

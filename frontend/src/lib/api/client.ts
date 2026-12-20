@@ -59,7 +59,7 @@ export function resolveMediaUrl(path: string, fallback = ''): string {
 	if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) {
 		return raw;
 	}
-	if (raw.startsWith('/uploads/')) {
+	if (raw.startsWith('/api/') || raw.startsWith('/uploads/')) {
 		return `${getBackendOrigin()}${raw}`;
 	}
 	return raw;
@@ -310,6 +310,9 @@ export async function uploadOwnerImage(
 
 	const payload = await res.json().catch(() => null);
 	if (!res.ok) {
+		if (res.status === 413) {
+			throw new ApiError(413, 'Ukuran gambar melebihi batas maksimum 4 MB. Coba pilih file yang lebih kecil.');
+		}
 		const msg =
 			payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
 				? payload.error

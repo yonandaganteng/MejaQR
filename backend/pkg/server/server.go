@@ -49,6 +49,7 @@ func NewHandler(cfg *config.Config, pool *pgxpool.Pool) http.Handler {
 	menuRepo := repository.NewMenuRepository(pool)
 	reviewRepo := repository.NewReviewRepository(pool)
 	analyticsRepo := repository.NewAnalyticsRepository(pool)
+	mediaRepo := repository.NewMediaRepository(pool)
 
 	authSvc := service.NewAuthService(cfg.JWTSecret, cfg.JWTTTL)
 
@@ -58,7 +59,7 @@ func NewHandler(cfg *config.Config, pool *pgxpool.Pool) http.Handler {
 	ownerCategoryHandler := handler.NewOwnerCategoryHandler(categoryRepo)
 	ownerMenuHandler := handler.NewOwnerMenuHandler(menuRepo)
 	ownerReviewHandler := handler.NewOwnerReviewHandler(reviewRepo, analyticsRepo)
-	uploadHandler := handler.NewUploadHandler(cfg.UploadDir, cfg.MaxUploadBytes)
+	uploadHandler := handler.NewUploadHandler(mediaRepo, cfg.MaxUploadBytes)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -87,14 +88,10 @@ func NewHandler(cfg *config.Config, pool *pgxpool.Pool) http.Handler {
 	r.Get("/health", healthCheck)
 	r.Get("/healthz", healthCheck)
 
-	// Static media WebP dengan cache agresif (nama file unik ber-timestamp + UUID)
-	fileServer := http.StripPrefix("/uploads/", http.FileServer(http.Dir(cfg.UploadDir)))
-	r.Get("/uploads/*", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		fileServer.ServeHTTP(w, r)
-	})
-
 	r.Route("/api/v1", func(api chi.Router) {
+		// Endpoint Publik Media WebP dari Neon PostgreSQL BYTEA
+		api.Get("/media/{id}", uploadHandler.ServeMedia)
+
 		// Endpoint Publik Katalog (tanpa login pelanggan)
 		api.Get("/public/cafes/{slug}", publicHandler.GetCafeCatalog)
 		api.Post("/public/cafes/{slug}/reviews", publicHandler.SubmitReview)

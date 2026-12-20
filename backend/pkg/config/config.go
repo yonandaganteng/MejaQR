@@ -37,7 +37,7 @@ func Load() (*Config, error) {
 	}
 
 	ttlHours := getEnvInt("JWT_TTL_HOURS", 168)
-	maxUploadMB := getEnvInt("MAX_UPLOAD_MB", 5)
+	maxUploadMB := getEnvInt("MAX_UPLOAD_MB", 4)
 
 	originsRaw := strings.TrimSpace(os.Getenv("ALLOWED_ORIGINS"))
 	if originsRaw == "" {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/mejaqr/backend/pkg/config"
 	"github.com/mejaqr/backend/pkg/database"
+	"github.com/mejaqr/backend/pkg/repository"
 	"github.com/mejaqr/backend/pkg/server"
 )
 
@@ -21,16 +22,19 @@ func main() {
 		log.Fatalf("config error: %v", err)
 	}
 
-	if err := os.MkdirAll(cfg.UploadDir, 0o755); err != nil {
-		log.Fatalf("create upload dir error: %v", err)
-	}
-
 	ctx := context.Background()
 	pool, err := database.NewPostgresPool(ctx, cfg.DatabaseURL, cfg.DBSimpleProtocol)
 	if err != nil {
 		log.Fatalf("database error: %v", err)
 	}
 	defer pool.Close()
+
+	schemaCtx, cancelSchema := context.WithTimeout(ctx, 10*time.Second)
+	if err := repository.NewMediaRepository(pool).EnsureSchema(schemaCtx); err != nil {
+		cancelSchema()
+		log.Fatalf("ensure media_assets schema error: %v", err)
+	}
+	cancelSchema()
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

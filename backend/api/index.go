@@ -4,12 +4,13 @@ import (
 	"context"
 	"log"
 	"net/http"
-	"os"
 	"sync"
+	"time"
 
 	"github.com/mejaqr/backend/pkg/config"
 	"github.com/mejaqr/backend/pkg/database"
 	apihandler "github.com/mejaqr/backend/pkg/handler"
+	"github.com/mejaqr/backend/pkg/repository"
 	"github.com/mejaqr/backend/pkg/server"
 )
 
@@ -27,14 +28,18 @@ func initServer() {
 		return
 	}
 
-	if err := os.MkdirAll(cfg.UploadDir, 0o755); err != nil {
-		log.Printf("serverless upload dir warning (%s): %v", cfg.UploadDir, err)
-	}
-
 	pool, err := database.NewPostgresPool(context.Background(), cfg.DatabaseURL, cfg.DBSimpleProtocol)
 	if err != nil {
 		initErr = err
 		log.Printf("serverless database error: %v", err)
+		return
+	}
+
+	schemaCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := repository.NewMediaRepository(pool).EnsureSchema(schemaCtx); err != nil {
+		initErr = err
+		log.Printf("serverless media_assets schema error: %v", err)
 		return
 	}
 

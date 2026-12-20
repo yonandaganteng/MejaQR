@@ -7,8 +7,7 @@
 !**/.env.example
 
 # Agent skills & local tooling
-.agent/
-**/.agent/
+.agent/skills/
 frontend/.agent/
 
 # Dependencies & build outputs

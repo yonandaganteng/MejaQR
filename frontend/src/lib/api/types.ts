@@ -134,6 +134,8 @@ export interface ToggleSoldOutResponse {
 }
 
 export interface UploadedImageResponse {
+	id?: string;
+	url?: string;
 	image_url: string;
 	width: number;
 	height: number;

@@ -235,16 +235,27 @@
 		}
 	}
 
+	const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+	function validateImageFile(file: File, input: HTMLInputElement): boolean {
+		if (file.size > MAX_UPLOAD_BYTES) {
+			actionError = 'Ukuran gambar terlalu besar (maks 4 MB). Coba kompres atau pilih file lain ya.';
+			input.value = '';
+			return false;
+		}
+		return true;
+	}
+
 	async function handleMenuImageFile(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
-		if (!file) return;
+		if (!file || !validateImageFile(file, input)) return;
 
 		actionError = '';
 		uploadingMenuImg = true;
 		try {
 			const uploaded = await uploadOwnerImage(file, 'menu');
-			newItemImage = uploaded.image_url;
+			newItemImage = uploaded.url || uploaded.image_url;
 		} catch (err) {
 			actionError = err instanceof ApiError ? err.message : 'Gagal mengunggah gambar menu.';
 		} finally {
@@ -256,13 +267,13 @@
 	async function handleLogoImageFile(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
-		if (!file) return;
+		if (!file || !validateImageFile(file, input)) return;
 
 		actionError = '';
 		uploadingLogo = true;
 		try {
 			const uploaded = await uploadOwnerImage(file, 'logo');
-			settingLogo = uploaded.image_url;
+			settingLogo = uploaded.url || uploaded.image_url;
 		} catch (err) {
 			actionError = err instanceof ApiError ? err.message : 'Gagal mengunggah logo.';
 		} finally {
@@ -274,13 +285,13 @@
 	async function handlePromoImageFile(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
-		if (!file) return;
+		if (!file || !validateImageFile(file, input)) return;
 
 		actionError = '';
 		uploadingPromo = true;
 		try {
 			const uploaded = await uploadOwnerImage(file, 'promo');
-			settingPromoImage = uploaded.image_url;
+			settingPromoImage = uploaded.url || uploaded.image_url;
 		} catch (err) {
 			actionError = err instanceof ApiError ? err.message : 'Gagal mengunggah banner promo.';
 		} finally {
