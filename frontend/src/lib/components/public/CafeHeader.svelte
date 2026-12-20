@@ -14,7 +14,11 @@
 	import { resolveMediaUrl } from '#lib/api/client';
 	import type { CafeProfile } from '#lib/api/types';
 	import { computeOpenStatus } from '#lib/utils/open-status';
-	import { buildReservationWhatsappUrl, normalizeInstagramUrl } from '#lib/utils/social';
+	import {
+		buildReservationWhatsappUrl,
+		normalizeInstagramUrl,
+		safeExternalUrl
+	} from '#lib/utils/social';
 
 	interface Props {
 		cafe: CafeProfile;
@@ -34,20 +38,45 @@
 
 	let openStatus = $derived(computeOpenStatus(cafe, now));
 	let reservationUrl = $derived(buildReservationWhatsappUrl(cafe.whatsapp_number, cafe.name));
+	let googleMapsUrl = $derived(safeExternalUrl(cafe.google_maps_url));
 	let instagramUrl = $derived(normalizeInstagramUrl(cafe.instagram_url));
 	let wifiSsid = $derived((cafe.wifi_ssid ?? '').trim());
 	let wifiPassword = $derived((cafe.wifi_password ?? '').trim());
-	let wifiCopied = $state(false);
+	let wifiCopied = $state<'idle' | 'copied' | 'failed'>('idle');
+
+	function fallbackCopyText(text: string): boolean {
+		if (typeof document === 'undefined') return false;
+		const ta = document.createElement('textarea');
+		ta.value = text;
+		ta.setAttribute('readonly', '');
+		ta.style.position = 'fixed';
+		ta.style.opacity = '0';
+		document.body.appendChild(ta);
+		ta.select();
+		try {
+			return document.execCommand('copy');
+		} catch {
+			return false;
+		} finally {
+			document.body.removeChild(ta);
+		}
+	}
 
 	async function copyWifiPassword() {
-		if (!wifiPassword || typeof navigator === 'undefined' || !navigator.clipboard) return;
-		try {
-			await navigator.clipboard.writeText(wifiPassword);
-			wifiCopied = true;
-			setTimeout(() => (wifiCopied = false), 1800);
-		} catch {
-			// Ignore clipboard permission errors
+		if (!wifiPassword || typeof window === 'undefined') return;
+		let ok = false;
+		if (navigator.clipboard?.writeText) {
+			try {
+				await navigator.clipboard.writeText(wifiPassword);
+				ok = true;
+			} catch {
+				ok = fallbackCopyText(wifiPassword);
+			}
+		} else {
+			ok = fallbackCopyText(wifiPassword);
 		}
+		wifiCopied = ok ? 'copied' : 'failed';
+		setTimeout(() => (wifiCopied = 'idle'), 1800);
 	}
 </script>
 
@@ -134,9 +163,9 @@
 					<span class="font-medium text-ink-muted">({cafe.google_review_count})</span>
 				</span>
 
-				{#if cafe.google_maps_url}
+				{#if googleMapsUrl}
 					<a
-						href={cafe.google_maps_url}
+						href={googleMapsUrl}
 						target="_blank"
 						rel="noopener noreferrer"
 						onclick={() => onGmapsClick?.()}
@@ -185,9 +214,11 @@
 								onclick={copyWifiPassword}
 								class="motion-micro ml-0.5 inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full bg-surface-card px-2.5 py-0.5 text-[11px] font-bold text-ink-primary shadow-card hover:bg-surface-subtle active:scale-[0.96]"
 							>
-								{#if wifiCopied}
+								{#if wifiCopied === 'copied'}
 									<Check class="h-3 w-3 text-status-open-bg" />
 									<span>Tersalin</span>
+								{:else if wifiCopied === 'failed'}
+									<span>Gagal</span>
 								{:else}
 									<Copy class="h-3 w-3" />
 									<span>Salin</span>
@@ -196,7 +227,11 @@
 						{/if}
 					</div>
 					<span class="sr-only" aria-live="polite">
-						{wifiCopied ? 'Password Wi-Fi tersalin' : ''}
+						{wifiCopied === 'copied'
+							? 'Password Wi-Fi tersalin'
+							: wifiCopied === 'failed'
+								? 'Gagal menyalin password Wi-Fi'
+								: ''}
 					</span>
 				{/if}
 			</div>

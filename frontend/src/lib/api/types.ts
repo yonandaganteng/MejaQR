@@ -116,6 +116,13 @@ export interface CreateCategoryInput {
 	sort_order?: number;
 }
 
+export interface UpdateCategoryInput {
+	name?: string;
+	slug?: string;
+	sort_order?: number;
+	is_active?: boolean;
+}
+
 export interface CreateMenuItemInput {
 	category_id: string | null;
 	name: string;
@@ -124,6 +131,18 @@ export interface CreateMenuItemInput {
 	image_url: string;
 	is_best_seller: boolean;
 	is_sold_out?: boolean;
+	sort_order?: number;
+}
+
+export interface UpdateMenuItemInput {
+	category_id?: string | null;
+	name?: string;
+	description?: string;
+	price?: number;
+	image_url?: string;
+	is_best_seller?: boolean;
+	is_sold_out?: boolean;
+	is_available?: boolean;
 	sort_order?: number;
 }
 

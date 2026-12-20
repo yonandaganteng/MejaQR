@@ -16,6 +16,8 @@ import type {
 	RegisterOwnerInput,
 	ToggleSoldOutResponse,
 	UpdateCafeInput,
+	UpdateCategoryInput,
+	UpdateMenuItemInput,
 	UploadedImageResponse
 } from '#lib/api/types';
 
@@ -51,6 +53,25 @@ export function getBackendOrigin(): string {
 	} catch {
 		return import.meta.env.DEV ? 'http://localhost:8080' : 'https://mejaqr-api-xi.vercel.app';
 	}
+}
+
+export function extractMediaAssetId(raw: string): string {
+	const trimmed = raw?.trim() || '';
+	if (!trimmed) return '';
+	let path = trimmed;
+	if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+		try {
+			path = new URL(trimmed).pathname;
+		} catch {
+			return '';
+		}
+	} else {
+		path = path.split(/[?#]/)[0] ?? '';
+	}
+	const prefix = '/api/v1/media/';
+	if (!path.startsWith(prefix)) return '';
+	const id = path.slice(prefix.length);
+	return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : '';
 }
 
 export function resolveMediaUrl(path: string, fallback = ''): string {
@@ -187,8 +208,7 @@ export async function trackAnalyticsEvent(
 export async function loginOwner(email: string, password: string): Promise<AuthResponse> {
 	const data = await requestJSON<AuthResponse>('/auth/login', {
 		method: 'POST',
-		body: { email, password },
-		auth: true
+		body: { email, password }
 	});
 	setOwnerToken(data.token);
 	return data;
@@ -197,8 +217,7 @@ export async function loginOwner(email: string, password: string): Promise<AuthR
 export async function registerOwner(input: RegisterOwnerInput): Promise<AuthResponse> {
 	const data = await requestJSON<AuthResponse>('/auth/register', {
 		method: 'POST',
-		body: input,
-		auth: true
+		body: input
 	});
 	setOwnerToken(data.token);
 	return data;
@@ -242,6 +261,14 @@ export function createOwnerCategory(input: CreateCategoryInput): Promise<Categor
 	});
 }
 
+export function updateOwnerCategory(id: string, patch: UpdateCategoryInput): Promise<Category> {
+	return requestJSON<Category>(`/owner/categories/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body: patch,
+		auth: true
+	});
+}
+
 export function deleteOwnerCategory(id: string): Promise<void> {
 	return requestJSON<void>(`/owner/categories/${encodeURIComponent(id)}`, {
 		method: 'DELETE',
@@ -257,6 +284,14 @@ export function createOwnerMenuItem(input: CreateMenuItemInput): Promise<MenuIte
 	return requestJSON<MenuItem>('/owner/menu-items', {
 		method: 'POST',
 		body: input,
+		auth: true
+	});
+}
+
+export function updateOwnerMenuItem(id: string, patch: UpdateMenuItemInput): Promise<MenuItem> {
+	return requestJSON<MenuItem>(`/owner/menu-items/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body: patch,
 		auth: true
 	});
 }
@@ -320,6 +355,16 @@ export async function uploadOwnerImage(
 		throw new ApiError(res.status, msg);
 	}
 	return payload as UploadedImageResponse;
+}
+
+export async function deleteUnusedOwnerMedia(id: string): Promise<void> {
+	if (!id) return;
+	await requestJSON<void>(`/owner/media/${encodeURIComponent(id)}`, {
+		method: 'DELETE',
+		auth: true
+	}).catch(() => {
+		// Best-effort orphan cleanup
+	});
 }
 
 export function fetchOwnerReviews(resolved?: boolean): Promise<InternalReview[]> {

@@ -74,3 +74,27 @@ func (r *MediaRepository) GetByID(ctx context.Context, id string) (*MediaAsset, 
 	}
 	return &a, nil
 }
+
+func (r *MediaRepository) DeleteUnusedByIDAndCafe(ctx context.Context, id, cafeID string) error {
+	mediaPath := "/api/v1/media/" + id
+	const q = `
+		DELETE FROM media_assets m
+		WHERE m.id = $1::uuid
+		  AND m.cafe_id = $2::uuid
+		  AND NOT EXISTS (
+			  SELECT 1 FROM menu_items mi
+			  WHERE mi.cafe_id = $2::uuid
+			    AND (mi.image_url = $3 OR RIGHT(mi.image_url, LENGTH($3)) = $3)
+		  )
+		  AND NOT EXISTS (
+			  SELECT 1 FROM cafes c
+			  WHERE c.id = $2::uuid
+			    AND (
+					c.logo_url = $3 OR RIGHT(c.logo_url, LENGTH($3)) = $3
+					OR c.promo_image_url = $3 OR RIGHT(c.promo_image_url, LENGTH($3)) = $3
+				)
+		  )
+	`
+	_, err := r.pool.Exec(ctx, q, id, cafeID, mediaPath)
+	return err
+}

@@ -175,14 +175,33 @@ type UpdateCafeParams struct {
 	WifiPassword      *string
 }
 
-func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafeParams) (*model.CafeProfile, error) {
+func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafeParams) (*model.CafeProfile, string, string, error) {
 	var hoursBytes []byte
 	if p.OperatingHours != nil {
 		var err error
 		hoursBytes, err = json.Marshal(p.OperatingHours)
 		if err != nil {
-			return nil, err
+			return nil, "", "", err
 		}
+	}
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, "", "", err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var oldLogoURL, oldPromoURL string
+	err = tx.QueryRow(
+		ctx,
+		`SELECT logo_url, promo_image_url FROM cafes WHERE id = $1::uuid AND is_active = TRUE FOR UPDATE`,
+		cafeID,
+	).Scan(&oldLogoURL, &oldPromoURL)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", "", ErrNotFound
+	}
+	if err != nil {
+		return nil, "", "", err
 	}
 
 	q := fmt.Sprintf(`
@@ -215,7 +234,7 @@ func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafe
 		hoursParam = string(hoursBytes)
 	}
 
-	return r.scanCafeProfile(r.pool.QueryRow(ctx, q,
+	updated, err := r.scanCafeProfile(tx.QueryRow(ctx, q,
 		cafeID,
 		p.Name,
 		p.Description,
@@ -236,6 +255,13 @@ func (r *CafeRepository) Update(ctx context.Context, cafeID string, p UpdateCafe
 		p.WifiSSID,
 		p.WifiPassword,
 	))
+	if err != nil {
+		return nil, "", "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, "", "", err
+	}
+	return updated, oldLogoURL, oldPromoURL, nil
 }
 
 func (r *CafeRepository) BumpMenuVersion(ctx context.Context, cafeID string) (int64, error) {

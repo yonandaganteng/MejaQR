@@ -13,6 +13,12 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
+const (
+	maxImageDimension       = 6000
+	maxImagePixels    int64 = 25_000_000
+	maxRawImageBytes  int64 = 5 * 1024 * 1024
+)
+
 type EncodedImage struct {
 	Data        []byte
 	ContentType string
@@ -22,7 +28,25 @@ type EncodedImage struct {
 }
 
 func EncodeWebP(src io.Reader, maxWidth int) (*EncodedImage, error) {
-	img, _, err := image.Decode(src)
+	raw, err := io.ReadAll(io.LimitReader(src, maxRawImageBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("gagal membaca gambar: %w", err)
+	}
+	if int64(len(raw)) > maxRawImageBytes {
+		return nil, fmt.Errorf("ukuran file gambar terlalu besar")
+	}
+
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return nil, fmt.Errorf("format gambar tidak didukung (gunakan JPG, PNG, atau WebP): %w", err)
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 ||
+		cfg.Width > maxImageDimension || cfg.Height > maxImageDimension ||
+		int64(cfg.Width)*int64(cfg.Height) > maxImagePixels {
+		return nil, fmt.Errorf("dimensi gambar terlalu besar (maks %dx%d px)", maxImageDimension, maxImageDimension)
+	}
+
+	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return nil, fmt.Errorf("format gambar tidak didukung (gunakan JPG, PNG, atau WebP): %w", err)
 	}

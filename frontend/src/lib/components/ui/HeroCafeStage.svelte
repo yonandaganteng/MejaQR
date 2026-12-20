@@ -184,8 +184,8 @@
 				<img
 					src="/images/hero-cafe.jpg"
 					alt="Interior kafe lokal dengan papan menu, papan promo hitam, mesin espresso, dan area kasir"
-					width="1600"
-					height="1000"
+					width="1440"
+					height="855"
 					class="aspect-[16/10] w-full object-cover"
 				/>
 

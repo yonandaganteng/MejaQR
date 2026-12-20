@@ -252,9 +252,12 @@
 			{#each slides as slide, idx (slide.id)}
 				{@const selected = idx === safeActive}
 				<button
+					id={`showcase-tab-${slide.id}`}
 					type="button"
 					role="tab"
 					aria-selected={selected}
+					aria-controls={`showcase-panel-${slide.id}`}
+					tabindex={selected ? 0 : -1}
 					onclick={() => goTo(idx)}
 					onkeydown={handleKeyDown}
 					class={`motion-base flex w-full cursor-pointer items-start gap-4 rounded-2xl p-4 text-left ${
@@ -323,7 +326,9 @@
 				<div class="flex h-full w-full" style={trackStyle}>
 					{#each slides as slide, idx (slide.id)}
 						<div
+							id={`showcase-panel-${slide.id}`}
 							role="tabpanel"
+							aria-labelledby={`showcase-tab-${slide.id}`}
 							aria-hidden={idx !== safeActive}
 							class="flex h-full w-full shrink-0 flex-col"
 						>

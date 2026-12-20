@@ -2,9 +2,12 @@ package service
 
 import (
 	"bytes"
+	"encoding/binary"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/png"
+	"strings"
 	"testing"
 )
 
@@ -46,5 +49,35 @@ func TestEncodeWebPResizesMenuAndLogo(t *testing.T) {
 	}
 	if logoOut.Width != 512 || logoOut.Height != 512 {
 		t.Fatalf("expected 512x512, got %dx%d", logoOut.Width, logoOut.Height)
+	}
+}
+
+func makePNGHeaderOnly(w, h uint32) []byte {
+	var buf bytes.Buffer
+	buf.Write([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
+	var lenBytes [4]byte
+	binary.BigEndian.PutUint32(lenBytes[:], 13)
+	buf.Write(lenBytes[:])
+	ihdr := make([]byte, 17)
+	copy(ihdr[0:4], "IHDR")
+	binary.BigEndian.PutUint32(ihdr[4:8], w)
+	binary.BigEndian.PutUint32(ihdr[8:12], h)
+	ihdr[12] = 8 // bit depth
+	ihdr[13] = 2 // color type RGB
+	buf.Write(ihdr)
+	var crcBytes [4]byte
+	binary.BigEndian.PutUint32(crcBytes[:], crc32.ChecksumIEEE(ihdr))
+	buf.Write(crcBytes[:])
+	return buf.Bytes()
+}
+
+func TestEncodeWebPRejectsOversizedDimensions(t *testing.T) {
+	bomb := bytes.NewReader(makePNGHeaderOnly(7000, 7000))
+	_, err := EncodeWebP(bomb, 1000)
+	if err == nil {
+		t.Fatal("expected oversized dimensions error")
+	}
+	if !strings.Contains(err.Error(), "dimensi gambar terlalu besar") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }

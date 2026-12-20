@@ -23,17 +23,24 @@ func isOriginAllowed(origin string, allowed []string) bool {
 
 	for _, pattern := range allowed {
 		p := strings.TrimRight(strings.TrimSpace(pattern), "/")
-		if p == "" {
+		if p == "" || p == "*" {
 			continue
 		}
-		if p == "*" || strings.EqualFold(normalized, p) {
+		if strings.EqualFold(normalized, p) {
 			return true
 		}
-		// Dukung pola wildcard seperti https://*.vercel.app
-		if strings.Contains(p, "*") {
+		// Dukung pola wildcard terbatas ke prefix subdomain (mis. https://meja-qr-*.vercel.app)
+		// Tolak wildcard multi-tenant terlalu luas seperti https://*.vercel.app
+		if strings.Contains(p, "*") && strings.Count(p, "*") == 1 {
 			prefix, suffix, ok := strings.Cut(p, "*")
-			if ok &&
-				strings.HasPrefix(strings.ToLower(normalized), strings.ToLower(prefix)) &&
+			if !ok {
+				continue
+			}
+			_, afterScheme, hasScheme := strings.Cut(prefix, "://")
+			if !hasScheme || strings.TrimSpace(afterScheme) == "" {
+				continue
+			}
+			if strings.HasPrefix(strings.ToLower(normalized), strings.ToLower(prefix)) &&
 				strings.HasSuffix(strings.ToLower(normalized), strings.ToLower(suffix)) {
 				return true
 			}
@@ -55,9 +62,9 @@ func NewHandler(cfg *config.Config, pool *pgxpool.Pool) http.Handler {
 
 	publicHandler := handler.NewPublicHandler(cafeRepo, categoryRepo, menuRepo, reviewRepo, analyticsRepo)
 	authHandler := handler.NewAuthHandler(cafeRepo, authSvc, cfg.JWTTTL, cfg.CookieSecure)
-	ownerCafeHandler := handler.NewOwnerCafeHandler(cafeRepo)
+	ownerCafeHandler := handler.NewOwnerCafeHandler(cafeRepo, mediaRepo)
 	ownerCategoryHandler := handler.NewOwnerCategoryHandler(categoryRepo)
-	ownerMenuHandler := handler.NewOwnerMenuHandler(menuRepo)
+	ownerMenuHandler := handler.NewOwnerMenuHandler(menuRepo, mediaRepo)
 	ownerReviewHandler := handler.NewOwnerReviewHandler(reviewRepo, analyticsRepo)
 	uploadHandler := handler.NewUploadHandler(mediaRepo, cfg.MaxUploadBytes)
 
@@ -128,6 +135,7 @@ func NewHandler(cfg *config.Config, pool *pgxpool.Pool) http.Handler {
 			owner.Delete("/menu-items/{id}", ownerMenuHandler.Delete)
 
 			owner.Post("/uploads/image", uploadHandler.UploadImage)
+			owner.Delete("/media/{id}", uploadHandler.DeleteUnusedMedia)
 
 			owner.Get("/reviews", ownerReviewHandler.List)
 			owner.Patch("/reviews/{id}/resolve", ownerReviewHandler.Resolve)

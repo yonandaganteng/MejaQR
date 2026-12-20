@@ -3,12 +3,14 @@
 	import {
 		AlertCircle,
 		Ban,
+		Check,
 		CheckCircle2,
 		ExternalLink,
 		Flame,
 		ImagePlus,
 		LogOut,
 		MessageSquareWarning,
+		Pencil,
 		Plus,
 		QrCode,
 		RefreshCw,
@@ -17,6 +19,7 @@
 		Store,
 		Trash2,
 		UtensilsCrossed,
+		X,
 		XCircle
 	} from '@lucide/svelte';
 	import {
@@ -26,7 +29,8 @@
 		createOwnerMenuItem,
 		deleteOwnerCategory,
 		deleteOwnerMenuItem,
-		fetchOwnerAnalytics,
+		deleteUnusedOwnerMedia,
+		extractMediaAssetId,
 		fetchOwnerCafe,
 		fetchOwnerCategories,
 		fetchOwnerMenuItems,
@@ -36,10 +40,10 @@
 		resolveOwnerReview,
 		toggleOwnerSoldOut,
 		updateOwnerCafe,
+		updateOwnerCategory,
 		uploadOwnerImage
 	} from '#lib/api/client';
 	import type {
-		AnalyticsSummary,
 		CafeProfile,
 		Category,
 		DayKey,
@@ -47,6 +51,8 @@
 		MenuItem,
 		OperatingHours
 	} from '#lib/api/types';
+	import ConfirmDeleteModal from '#lib/components/dashboard/ConfirmDeleteModal.svelte';
+	import MenuItemEditModal from '#lib/components/dashboard/MenuItemEditModal.svelte';
 	import QrGeneratorCard from '#lib/components/dashboard/QrGeneratorCard.svelte';
 	import SoldOutSwitch from '#lib/components/dashboard/SoldOutSwitch.svelte';
 	import Listbox, { type ListboxOption } from '#lib/components/ui/Listbox.svelte';
@@ -69,17 +75,26 @@
 	let categories = $state<Category[]>([]);
 	let menuItems = $state<MenuItem[]>([]);
 	let reviews = $state<InternalReview[]>([]);
-	let analytics = $state<AnalyticsSummary>({
-		days: 7,
-		page_views: 0,
-		gmaps_clicks: 0,
-		review_redirects: 0,
-		internal_reviews: 0
-	});
 
-	// Tambah kategori
+	// Kelola kategori manual
 	let newCategoryName = $state('');
 	let addingCategory = $state(false);
+	let categoryError = $state('');
+	let editingCategoryId = $state<string | null>(null);
+	let editingCategoryName = $state('');
+	let savingCategoryEdit = $state(false);
+
+	// Shortcut tambah kategori di form Tambah Menu
+	let showQuickAddCategory = $state(false);
+	let quickAddCategoryName = $state('');
+	let quickAddCategoryError = $state('');
+	let creatingQuickCategory = $state(false);
+
+	// Edit & konfirmasi hapus modal
+	let editingMenuItem = $state<MenuItem | null>(null);
+	let deleteTarget = $state<{ kind: 'category' | 'menu'; id: string; name: string } | null>(null);
+	let deletingTarget = $state(false);
+	let deleteError = $state('');
 
 	// Tambah menu baru
 	let showAddMenu = $state(false);
@@ -89,6 +104,7 @@
 	let newItemDesc = $state('');
 	let newItemBestSeller = $state(false);
 	let newItemImage = $state('/images/menu/iced-coffee.svg');
+	let pendingNewMenuMediaIds = $state<string[]>([]);
 	let uploadingMenuImg = $state(false);
 	let savingMenu = $state(false);
 
@@ -104,6 +120,9 @@
 	let settingReview = $state('');
 	let settingOpenTime = $state('08:00');
 	let settingCloseTime = $state('22:00');
+	let originalOpenTime = $state('08:00');
+	let originalCloseTime = $state('22:00');
+	let applyHoursToAllDays = $state(false);
 	let settingWifiSsid = $state('');
 	let settingWifiPassword = $state('');
 	let settingForceClosed = $state(false);
@@ -142,6 +161,9 @@
 			) ?? c.operating_hours?.mon;
 		settingOpenTime = firstOpenDay?.open || '08:00';
 		settingCloseTime = firstOpenDay?.close || '22:00';
+		originalOpenTime = settingOpenTime;
+		originalCloseTime = settingCloseTime;
+		applyHoursToAllDays = false;
 		settingWifiSsid = c.wifi_ssid ?? '';
 		settingWifiPassword = c.wifi_password ?? '';
 		settingForceClosed = c.is_force_closed;
@@ -155,18 +177,16 @@
 		loadingInitial = true;
 		loadError = '';
 		try {
-			const [c, cats, items, revs, stats] = await Promise.all([
+			const [c, cats, items, revs] = await Promise.all([
 				fetchOwnerCafe(),
 				fetchOwnerCategories(),
 				fetchOwnerMenuItems(),
-				fetchOwnerReviews(),
-				fetchOwnerAnalytics(7)
+				fetchOwnerReviews()
 			]);
 			cafe = c;
 			categories = cats;
 			menuItems = items;
 			reviews = revs;
-			analytics = stats;
 			syncSettingsForm(c);
 			if (!newItemCategoryId && cats.length > 0) {
 				newItemCategoryId = cats[0].id;
@@ -189,6 +209,15 @@
 	});
 
 	let openStatus = $derived(cafe ? computeOpenStatus(cafe) : null);
+	let hasCustomDailyHours = $derived.by(() => {
+		if (!cafe) return false;
+		const openDays = DAY_KEYS.map((k) => cafe?.operating_hours?.[k]).filter(
+			(d): d is NonNullable<typeof d> => Boolean(d && !d.closed)
+		);
+		const first = openDays[0];
+		if (!first || openDays.length <= 1) return false;
+		return openDays.some((d) => d.open !== first.open || d.close !== first.close);
+	});
 	let soldOutCount = $derived(menuItems.filter((i) => i.is_sold_out).length);
 	let availableCount = $derived(menuItems.length - soldOutCount);
 	let unresolvedReviewsCount = $derived(reviews.filter((r) => !r.is_resolved).length);
@@ -197,9 +226,20 @@
 		stockFilter === 'sold-out' ? menuItems.filter((item) => item.is_sold_out) : menuItems
 	);
 
-	let categoryOptions = $derived<ListboxOption[]>(
-		categories.map((cat) => ({ value: cat.id, label: cat.name }))
-	);
+	let categoryOptions = $derived<ListboxOption[]>([
+		{ value: '', label: 'Tanpa kategori' },
+		...categories.map((cat) => ({ value: cat.id, label: cat.name }))
+	]);
+
+	let menuCountByCategory = $derived.by(() => {
+		const counts: Record<string, number> = {};
+		for (const item of menuItems) {
+			if (item.category_id) {
+				counts[item.category_id] = (counts[item.category_id] ?? 0) + 1;
+			}
+		}
+		return counts;
+	});
 
 	let dashboardTabs = $derived<MeniscusTabItem[]>([
 		{ id: 'menu', label: 'Stok', icon: UtensilsCrossed },
@@ -246,6 +286,26 @@
 		return true;
 	}
 
+	function cleanupPendingNewMenuMedia(keepUrl = '') {
+		const keepId = keepUrl ? extractMediaAssetId(keepUrl) : '';
+		const toDelete = pendingNewMenuMediaIds.filter((id) => id && id !== keepId);
+		pendingNewMenuMediaIds =
+			keepId && pendingNewMenuMediaIds.includes(keepId) ? [keepId] : [];
+		for (const id of toDelete) {
+			void deleteUnusedOwnerMedia(id);
+		}
+	}
+
+	function toggleAddMenuForm() {
+		if (showAddMenu) {
+			cleanupPendingNewMenuMedia('');
+			newItemImage = '/images/menu/iced-coffee.svg';
+			showAddMenu = false;
+			return;
+		}
+		showAddMenu = true;
+	}
+
 	async function handleMenuImageFile(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
@@ -255,7 +315,13 @@
 		uploadingMenuImg = true;
 		try {
 			const uploaded = await uploadOwnerImage(file, 'menu');
-			newItemImage = uploaded.url || uploaded.image_url;
+			const nextUrl = uploaded.url || uploaded.image_url;
+			const nextId = uploaded.id || extractMediaAssetId(nextUrl);
+			if (nextId) {
+				pendingNewMenuMediaIds = [...pendingNewMenuMediaIds, nextId];
+			}
+			newItemImage = nextUrl;
+			cleanupPendingNewMenuMedia(nextUrl);
 		} catch (err) {
 			actionError = err instanceof ApiError ? err.message : 'Gagal mengunggah gambar menu.';
 		} finally {
@@ -319,9 +385,12 @@
 				sort_order: menuItems.length + 1
 			});
 			menuItems = [...menuItems, created];
+			cleanupPendingNewMenuMedia(created.image_url);
+			pendingNewMenuMediaIds = [];
 			newItemName = '';
 			newItemDesc = '';
 			newItemPrice = '25000';
+			newItemImage = '/images/menu/iced-coffee.svg';
 			newItemBestSeller = false;
 			showAddMenu = false;
 		} catch (err) {
@@ -331,21 +400,64 @@
 		}
 	}
 
-	async function handleDeleteMenuItem(itemId: string) {
+	function requestDeleteMenuItem(item: MenuItem) {
+		deleteError = '';
+		deleteTarget = { kind: 'menu', id: item.id, name: item.name };
+	}
+
+	function requestDeleteCategory(cat: Category) {
+		categoryError = '';
+		deleteError = '';
+		deleteTarget = { kind: 'category', id: cat.id, name: cat.name };
+	}
+
+	function closeDeleteModal() {
+		if (deletingTarget) return;
+		deleteTarget = null;
+		deleteError = '';
+	}
+
+	async function confirmDeleteTarget() {
+		const target = deleteTarget;
+		if (!target) return;
+		deletingTarget = true;
+		deleteError = '';
 		actionError = '';
+
 		try {
-			await deleteOwnerMenuItem(itemId);
-			menuItems = menuItems.filter((m) => m.id !== itemId);
+			if (target.kind === 'menu') {
+				await deleteOwnerMenuItem(target.id);
+				menuItems = menuItems.filter((m) => m.id !== target.id);
+			} else {
+				await deleteOwnerCategory(target.id);
+				categories = categories.filter((c) => c.id !== target.id);
+				if (newItemCategoryId === target.id) {
+					newItemCategoryId = '';
+				}
+			}
+			deleteTarget = null;
 		} catch (err) {
-			actionError = err instanceof ApiError ? err.message : 'Gagal menghapus menu.';
+			const fallback =
+				target.kind === 'menu' ? 'Gagal menghapus menu.' : 'Gagal menghapus kategori.';
+			const msg = err instanceof ApiError ? err.message : fallback;
+			deleteError = msg;
+			if (target.kind === 'category') {
+				categoryError = msg;
+			}
+		} finally {
+			deletingTarget = false;
 		}
 	}
 
 	async function handleAddCategory(e: SubmitEvent) {
 		e.preventDefault();
 		const clean = newCategoryName.trim();
-		if (!clean) return;
+		if (!clean) {
+			categoryError = 'Nama kategori belum diisi.';
+			return;
+		}
 
+		categoryError = '';
 		actionError = '';
 		addingCategory = true;
 		try {
@@ -357,22 +469,77 @@
 			if (!newItemCategoryId) newItemCategoryId = created.id;
 			newCategoryName = '';
 		} catch (err) {
-			actionError = err instanceof ApiError ? err.message : 'Gagal menambah kategori.';
+			categoryError = err instanceof ApiError ? err.message : 'Gagal menambah kategori.';
 		} finally {
 			addingCategory = false;
 		}
 	}
 
-	async function handleDeleteCategory(categoryId: string) {
-		actionError = '';
+	function startEditCategory(cat: Category) {
+		categoryError = '';
+		editingCategoryId = cat.id;
+		editingCategoryName = cat.name;
+	}
+
+	function cancelEditCategory() {
+		editingCategoryId = null;
+		editingCategoryName = '';
+	}
+
+	async function handleSaveCategoryEdit(categoryId: string) {
+		const clean = editingCategoryName.trim();
+		if (!clean) {
+			categoryError = 'Nama kategori tidak boleh kosong.';
+			return;
+		}
+
+		categoryError = '';
+		savingCategoryEdit = true;
 		try {
-			await deleteOwnerCategory(categoryId);
-			categories = categories.filter((c) => c.id !== categoryId);
-			menuItems = menuItems.map((m) =>
-				m.category_id === categoryId ? { ...m, category_id: null } : m
-			);
+			const updated = await updateOwnerCategory(categoryId, { name: clean });
+			categories = categories.map((c) => (c.id === categoryId ? updated : c));
+			editingCategoryId = null;
+			editingCategoryName = '';
 		} catch (err) {
-			actionError = err instanceof ApiError ? err.message : 'Gagal menghapus kategori.';
+			categoryError = err instanceof ApiError ? err.message : 'Gagal memperbarui kategori.';
+		} finally {
+			savingCategoryEdit = false;
+		}
+	}
+
+	async function handleQuickAddCategory() {
+		const clean = quickAddCategoryName.trim();
+		if (!clean) {
+			quickAddCategoryError = 'Nama kategori belum diisi.';
+			return;
+		}
+
+		quickAddCategoryError = '';
+		creatingQuickCategory = true;
+		try {
+			const created = await createOwnerCategory({
+				name: clean,
+				sort_order: categories.length + 1
+			});
+			categories = [...categories, created];
+			newItemCategoryId = created.id;
+			quickAddCategoryName = '';
+			showQuickAddCategory = false;
+		} catch (err) {
+			quickAddCategoryError =
+				err instanceof ApiError ? err.message : 'Gagal membuat kategori baru.';
+		} finally {
+			creatingQuickCategory = false;
+		}
+	}
+
+	function handleMenuSaved(updated: MenuItem) {
+		menuItems = menuItems.map((m) => (m.id === updated.id ? updated : m));
+	}
+
+	function handleCategoryCreated(cat: Category) {
+		if (!categories.some((c) => c.id === cat.id)) {
+			categories = [...categories, cat];
 		}
 	}
 
@@ -398,11 +565,19 @@
 		try {
 			const openTime = settingOpenTime.trim() || '08:00';
 			const closeTime = settingCloseTime.trim() || '22:00';
+			const hoursChanged = openTime !== originalOpenTime || closeTime !== originalCloseTime;
 			const nextOperatingHours = DAY_KEYS.reduce((acc, day) => {
 				const prev = cafe?.operating_hours?.[day];
+				const prevOpen = prev?.open || '08:00';
+				const prevClose = prev?.close || '22:00';
+				const shouldUpdateDay =
+					applyHoursToAllDays ||
+					(hoursChanged &&
+						(!hasCustomDailyHours ||
+							(prevOpen === originalOpenTime && prevClose === originalCloseTime)));
 				acc[day] = {
-					open: openTime,
-					close: closeTime,
+					open: shouldUpdateDay ? openTime : prevOpen,
+					close: shouldUpdateDay ? closeTime : prevClose,
 					closed: prev?.closed ?? false
 				};
 				return acc;
@@ -414,7 +589,8 @@
 				logo_url: settingLogo.trim(),
 				google_maps_url: settingMaps.trim(),
 				google_review_url: settingReview.trim(),
-				operating_hours: nextOperatingHours,
+				operating_hours:
+					hoursChanged || applyHoursToAllDays ? nextOperatingHours : cafe.operating_hours,
 				wifi_ssid: settingWifiSsid.trim(),
 				wifi_password: settingWifiPassword.trim(),
 				is_force_closed: settingForceClosed
@@ -608,7 +784,7 @@
 						<button
 							type="button"
 							aria-expanded={showAddMenu}
-							onclick={() => (showAddMenu = !showAddMenu)}
+							onclick={toggleAddMenuForm}
 							class="motion-micro inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-action-primary px-4 py-2.5 text-xs font-extrabold text-ink-on-dark shadow-card hover:bg-action-primary-hover active:scale-[0.97]"
 						>
 							<Plus class="h-4 w-4" />
@@ -688,20 +864,79 @@
 							</div>
 
 							<div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-								<Listbox
-									id="new-menu-cat"
-									label="Kategori"
-									options={categoryOptions}
-									value={newItemCategoryId}
-									onChange={(val) => (newItemCategoryId = val)}
-								/>
+								<div class="space-y-2">
+									<div class="flex items-end gap-2">
+										<div class="min-w-0 flex-1">
+											<Listbox
+												id="new-menu-cat"
+												label="Kategori"
+												options={categoryOptions}
+												value={newItemCategoryId}
+												onChange={(val) => (newItemCategoryId = val)}
+											/>
+										</div>
+										<button
+											type="button"
+											onclick={() => {
+												showQuickAddCategory = !showQuickAddCategory;
+												quickAddCategoryError = '';
+											}}
+											class="motion-micro inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-surface-subtle px-3 text-xs font-bold text-ink-primary hover:bg-surface-subtle-hover active:scale-[0.97]"
+										>
+											<Plus class="h-3.5 w-3.5 text-action-accent" />
+											<span>Buat baru</span>
+										</button>
+									</div>
+
+									{#if showQuickAddCategory}
+										<div class="rounded-2xl bg-surface-page p-2.5">
+											<div class="flex gap-2">
+												<input
+													type="text"
+													aria-label="Buat kategori baru"
+													maxlength="60"
+													bind:value={quickAddCategoryName}
+													placeholder="Nama kategori"
+													onkeydown={(e) => {
+														if (e.key === 'Enter') {
+															e.preventDefault();
+															handleQuickAddCategory();
+														}
+														if (e.key === 'Escape') {
+															e.preventDefault();
+															showQuickAddCategory = false;
+														}
+													}}
+													class="motion-micro h-10 min-w-0 flex-1 rounded-full border border-border-hairline bg-surface-card px-3.5 text-xs font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
+												/>
+												<button
+													type="button"
+													disabled={creatingQuickCategory}
+													onclick={handleQuickAddCategory}
+													class="motion-micro inline-flex h-10 shrink-0 items-center gap-1 rounded-full bg-action-primary px-3.5 text-xs font-bold text-ink-on-dark hover:bg-action-primary-hover active:scale-[0.97]"
+												>
+													<Check class="h-3.5 w-3.5" />
+													<span>{creatingQuickCategory ? '...' : 'Simpan'}</span>
+												</button>
+											</div>
+											{#if quickAddCategoryError}
+												<p class="mt-1.5 px-1 text-xs font-semibold text-status-closed-ink">
+													{quickAddCategoryError}
+												</p>
+											{/if}
+										</div>
+									{/if}
+								</div>
 
 								<Listbox
 									id="new-menu-img"
 									label="Ikon Preset"
 									options={imageChoices}
 									value={newItemImage}
-									onChange={(val) => (newItemImage = val)}
+									onChange={(val) => {
+										newItemImage = val;
+										cleanupPendingNewMenuMedia(val);
+									}}
 								/>
 							</div>
 
@@ -810,80 +1045,174 @@
 												<span class="hidden sm:inline"> · {categoryName}</span>
 											</p>
 										</div>
-
-										<button
-											type="button"
-											aria-label={`Hapus ${item.name}`}
-											onclick={() => handleDeleteMenuItem(item.id)}
-											class="motion-micro flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-status-closed-soft hover:text-action-destructive active:scale-95 sm:hidden"
-										>
-											<Trash2 class="h-4 w-4" />
-										</button>
 									</div>
 
-									<div class="flex items-center justify-between gap-2.5 sm:shrink-0 sm:justify-end">
+									<div class="flex items-center justify-between gap-2 sm:shrink-0 sm:justify-end">
 										<span class="truncate text-xs text-ink-muted sm:hidden">
 											{categoryName}
 										</span>
 
-										<SoldOutSwitch
-											soldOut={item.is_sold_out}
-											itemName={item.name}
-											onToggle={() => handleToggleSoldOut(item)}
-										/>
+										<div class="flex items-center gap-1.5 sm:gap-2">
+											<SoldOutSwitch
+												soldOut={item.is_sold_out}
+												itemName={item.name}
+												onToggle={() => handleToggleSoldOut(item)}
+											/>
 
-										<button
-											type="button"
-											aria-label={`Hapus ${item.name}`}
-											onclick={() => handleDeleteMenuItem(item.id)}
-											class="motion-micro hidden h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:bg-status-closed-soft hover:text-action-destructive active:scale-95 sm:flex"
-										>
-											<Trash2 class="h-4 w-4" />
-										</button>
+											<button
+												type="button"
+												aria-label={`Edit ${item.name}`}
+												onclick={() => (editingMenuItem = item)}
+												class="motion-micro flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-secondary hover:bg-surface-subtle-hover hover:text-ink-primary active:scale-95"
+											>
+												<Pencil class="h-4 w-4" />
+											</button>
+
+											<button
+												type="button"
+												aria-label={`Hapus ${item.name}`}
+												onclick={() => requestDeleteMenuItem(item)}
+												class="motion-micro flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-status-closed-soft hover:text-action-destructive active:scale-95"
+											>
+												<Trash2 class="h-4 w-4" />
+											</button>
+										</div>
 									</div>
 								</div>
 							{/each}
 						</div>
 					{/if}
 
-					<!-- Kategori -->
+					<!-- Kelola Kategori Manual -->
 					<div class="space-y-4 pt-4">
-						<h3 class="text-sm font-extrabold text-ink-primary">Kategori</h3>
-
-						<div class="flex flex-wrap gap-2">
-							{#each categories as cat (cat.id)}
-								<span
-									class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-surface-card pr-1.5 pl-4 text-xs font-bold text-ink-primary shadow-card"
-								>
-									<span>{cat.name}</span>
-									<button
-										type="button"
-										aria-label={`Hapus kategori ${cat.name}`}
-										onclick={() => handleDeleteCategory(cat.id)}
-										class="motion-micro flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-status-closed-soft hover:text-action-destructive"
-									>
-										<Trash2 class="h-3.5 w-3.5" />
-									</button>
-								</span>
-							{/each}
+						<div class="flex items-center justify-between gap-3">
+							<h3 class="text-base font-extrabold tracking-tight text-ink-primary">
+								Kelola Kategori
+							</h3>
+							<span class="rounded-full bg-surface-subtle px-3 py-1 text-xs font-bold text-ink-secondary tabular-nums">
+								{categories.length} kategori
+							</span>
 						</div>
 
-						<form onsubmit={handleAddCategory} class="flex max-w-md gap-2">
-							<input
-								type="text"
-								aria-label="Kategori baru"
-								bind:value={newCategoryName}
-								placeholder="Kategori baru"
-								class="motion-micro h-11 min-w-0 flex-1 rounded-full border border-border-hairline/80 bg-surface-card px-4 text-xs font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
-							/>
-							<button
-								type="submit"
-								disabled={addingCategory}
-								class="motion-micro min-h-11 rounded-full bg-action-primary px-5 py-2 text-xs font-bold text-ink-on-dark shadow-card hover:bg-action-primary-hover active:scale-[0.97]"
-							>
-								{addingCategory ? '...' : 'Tambah'}
-							</button>
-						</form>
+						<div class="space-y-4 rounded-3xl bg-surface-card p-5 shadow-card sm:p-6">
+							<form onsubmit={handleAddCategory} class="flex gap-2">
+								<input
+									type="text"
+									aria-label="Tambah kategori manual"
+									maxlength="60"
+									bind:value={newCategoryName}
+									placeholder="Nama kategori baru"
+									class="motion-micro h-11 min-w-0 flex-1 rounded-full border border-border-hairline bg-surface-page px-4 text-xs font-semibold text-ink-primary placeholder:text-ink-muted focus:border-action-primary"
+								/>
+								<button
+									type="submit"
+									disabled={addingCategory}
+									class="motion-micro inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-action-primary px-4 py-2 text-xs font-bold text-ink-on-dark shadow-card hover:bg-action-primary-hover active:scale-[0.97] sm:px-5"
+								>
+									<Plus class="h-4 w-4" />
+									<span>{addingCategory ? '...' : 'Tambah Kategori'}</span>
+								</button>
+							</form>
+
+							{#if categoryError}
+								<div
+									role="alert"
+									class="flex items-start justify-between gap-2 rounded-2xl bg-status-closed-soft px-4 py-3 text-xs font-semibold text-status-closed-ink"
+								>
+									<div class="flex items-start gap-2">
+										<AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
+										<span>{categoryError}</span>
+									</div>
+									<button
+										type="button"
+										onclick={() => (categoryError = '')}
+										class="shrink-0 font-extrabold underline"
+									>
+										Tutup
+									</button>
+								</div>
+							{/if}
+
+							{#if categories.length === 0}
+								<p class="py-4 text-center text-xs font-semibold text-ink-muted">
+									Belum ada kategori. Tambahkan di atas ya.
+								</p>
+							{:else}
+								<ul class="divide-y divide-border-hairline">
+									{#each categories as cat (cat.id)}
+										{@const count = menuCountByCategory[cat.id] ?? 0}
+										<li class="flex min-h-14 items-center justify-between gap-3 py-2.5">
+											{#if editingCategoryId === cat.id}
+												<div class="flex min-w-0 flex-1 items-center gap-2">
+													<input
+														type="text"
+														aria-label={`Ubah nama kategori ${cat.name}`}
+														maxlength="60"
+														bind:value={editingCategoryName}
+														onkeydown={(e) => {
+															if (e.key === 'Enter') {
+																e.preventDefault();
+																handleSaveCategoryEdit(cat.id);
+															}
+															if (e.key === 'Escape') {
+																e.preventDefault();
+																cancelEditCategory();
+															}
+														}}
+														class="motion-micro h-10 min-w-0 flex-1 rounded-full border border-action-primary bg-surface-page px-4 text-xs font-semibold text-ink-primary"
+													/>
+													<button
+														type="button"
+														aria-label="Simpan nama kategori"
+														disabled={savingCategoryEdit}
+														onclick={() => handleSaveCategoryEdit(cat.id)}
+														class="motion-micro flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-action-primary text-ink-on-dark hover:bg-action-primary-hover active:scale-95"
+													>
+														<Check class="h-4 w-4" />
+													</button>
+													<button
+														type="button"
+														aria-label="Batal edit kategori"
+														disabled={savingCategoryEdit}
+														onclick={cancelEditCategory}
+														class="motion-micro flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-secondary hover:bg-surface-subtle-hover active:scale-95"
+													>
+														<X class="h-4 w-4" />
+													</button>
+												</div>
+											{:else}
+												<div class="flex min-w-0 flex-1 items-baseline gap-2.5">
+													<span class="truncate text-sm font-bold text-ink-primary">
+														{cat.name}
+													</span>
+													<span class="shrink-0 text-xs font-medium text-ink-muted tabular-nums">
+														{count} menu
+													</span>
+												</div>
+												<div class="flex shrink-0 items-center gap-1">
+													<button
+														type="button"
+														aria-label={`Edit kategori ${cat.name}`}
+														onclick={() => startEditCategory(cat)}
+														class="motion-micro flex h-10 w-10 items-center justify-center rounded-full bg-surface-subtle text-ink-secondary hover:bg-surface-subtle-hover hover:text-ink-primary active:scale-95"
+													>
+														<Pencil class="h-4 w-4" />
+													</button>
+													<button
+														type="button"
+														aria-label={`Hapus kategori ${cat.name}`}
+														onclick={() => requestDeleteCategory(cat)}
+														class="motion-micro flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:bg-status-closed-soft hover:text-action-destructive active:scale-95"
+													>
+														<Trash2 class="h-4 w-4" />
+													</button>
+												</div>
+											{/if}
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</div>
 					</div>
 				</section>
 			{/if}
@@ -1202,6 +1531,19 @@
 							</div>
 						</div>
 
+						{#if hasCustomDailyHours}
+							<label class="flex cursor-pointer items-start gap-2.5 rounded-2xl bg-surface-page px-3.5 py-2.5 text-xs text-ink-secondary">
+								<input
+									type="checkbox"
+									bind:checked={applyHoursToAllDays}
+									class="mt-0.5 h-4 w-4 shrink-0 accent-action-accent"
+								/>
+								<span>
+									Ada jadwal berbeda antar hari. Centang kalau mau samakan semua hari.
+								</span>
+							</label>
+						{/if}
+
 						<div class="grid grid-cols-2 gap-3 sm:gap-4">
 							<div class="flex flex-col gap-1.5">
 								<label for="set-wifi-ssid" class="block text-xs font-bold text-ink-secondary">
@@ -1271,6 +1613,31 @@
 			activeId={activeTab}
 			ariaLabel="Navigasi Dashboard"
 			onSelect={(id) => (activeTab = id as TabKey)}
+		/>
+
+		<MenuItemEditModal
+			item={editingMenuItem}
+			{categories}
+			{imageChoices}
+			maxUploadBytes={MAX_UPLOAD_BYTES}
+			onClose={() => (editingMenuItem = null)}
+			onSaved={handleMenuSaved}
+			onCategoryCreated={handleCategoryCreated}
+		/>
+
+		<ConfirmDeleteModal
+			open={deleteTarget !== null}
+			title={deleteTarget?.kind === 'category'
+				? 'Hapus kategori ini?'
+				: 'Hapus menu ini?'}
+			message={deleteTarget?.kind === 'category'
+				? `Kategori "${deleteTarget.name}" akan dihapus permanen kalau tidak sedang dipakai menu.`
+				: `Menu "${deleteTarget?.name ?? ''}" akan dihapus dari katalog kafe.`}
+			confirmLabel="Ya, Hapus"
+			busy={deletingTarget}
+			error={deleteError}
+			onConfirm={confirmDeleteTarget}
+			onCancel={closeDeleteModal}
 		/>
 	</div>
 {/if}

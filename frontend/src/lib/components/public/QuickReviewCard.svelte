@@ -2,6 +2,7 @@
 	import { AlertCircle, CheckCircle2, ExternalLink, Send, Star } from '@lucide/svelte';
 	import { ApiError, submitInternalReview, trackAnalyticsEvent } from '#lib/api/client';
 	import type { CafeProfile } from '#lib/api/types';
+	import { safeExternalUrl } from '#lib/utils/social';
 
 	interface Props {
 		cafe: CafeProfile;
@@ -21,6 +22,9 @@
 	let activeRating = $derived(hoverRating || selectedRating);
 	let isPositive = $derived(selectedRating >= 4);
 	let isNegative = $derived(selectedRating >= 1 && selectedRating <= 3);
+	let reviewUrl = $derived(
+		safeExternalUrl(cafe.google_review_url) || safeExternalUrl(cafe.google_maps_url)
+	);
 
 	function chooseRating(star: number) {
 		selectedRating = star;
@@ -114,20 +118,22 @@
 					</p>
 				</div>
 			</div>
-			<a
-				href={cafe.google_review_url || cafe.google_maps_url}
-				target="_blank"
-				rel="noopener noreferrer"
-				onclick={() =>
-					trackAnalyticsEvent(cafe.slug, {
-						event_type: 'review_redirect',
-						metadata: { rating: selectedRating }
-					})}
-				class="motion-micro mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-action-whatsapp px-4 py-2.5 text-sm font-extrabold text-ink-on-dark shadow-card hover:bg-action-whatsapp-hover active:scale-[0.98]"
-			>
-				<span>Ulas di Google Maps</span>
-				<ExternalLink class="h-4 w-4" />
-			</a>
+			{#if reviewUrl}
+				<a
+					href={reviewUrl}
+					target="_blank"
+					rel="noopener noreferrer"
+					onclick={() =>
+						trackAnalyticsEvent(cafe.slug, {
+							event_type: 'review_redirect',
+							metadata: { rating: selectedRating }
+						})}
+					class="motion-micro mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-action-whatsapp px-4 py-2.5 text-sm font-extrabold text-ink-on-dark shadow-card hover:bg-action-whatsapp-hover active:scale-[0.98]"
+				>
+					<span>Ulas di Google Maps</span>
+					<ExternalLink class="h-4 w-4" />
+				</a>
+			{/if}
 		</div>
 	{/if}
 

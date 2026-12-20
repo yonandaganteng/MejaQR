@@ -28,14 +28,14 @@
 	});
 
 	let activeCategories = $derived(
-		categories
+		[...categories]
 			.filter((c) => c.is_active !== false)
-			.toSorted((a, b) => a.sort_order - b.sort_order)
+			.sort((a, b) => a.sort_order - b.sort_order)
 	);
 
 	let filteredItems = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
-		return menuItems
+		return [...menuItems]
 			.filter((item) => item.is_available !== false)
 			.filter((item) => {
 				if (activeFilter === 'best-seller') return item.is_best_seller;
@@ -49,7 +49,7 @@
 					item.description.toLowerCase().includes(q)
 				);
 			})
-			.toSorted((a, b) => {
+			.sort((a, b) => {
 				if (a.is_sold_out !== b.is_sold_out) return a.is_sold_out ? 1 : -1;
 				return a.sort_order - b.sort_order;
 			});

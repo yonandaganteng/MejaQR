@@ -11,6 +11,7 @@
 	import MejaQrLogo from '#lib/components/ui/MejaQrLogo.svelte';
 	import {
 		ApiError,
+		clearOwnerToken,
 		fetchAuthMe,
 		getOwnerToken,
 		loginOwner,
@@ -35,7 +36,7 @@
 		fetchAuthMe()
 			.then(() => goto('/dashboard'))
 			.catch(() => {
-				// Stay on login page if session expired
+				clearOwnerToken();
 			});
 	});
 

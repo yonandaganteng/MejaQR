@@ -19,11 +19,14 @@ func NewMenuRepository(pool *pgxpool.Pool) *MenuRepository {
 
 func (r *MenuRepository) ListPublicByCafe(ctx context.Context, cafeID string) ([]model.MenuItem, error) {
 	const q = `
-		SELECT id::text, category_id::text, name, description, price, image_url,
-		       is_best_seller, is_sold_out, sort_order
-		FROM menu_items
-		WHERE cafe_id = $1::uuid AND is_available = TRUE
-		ORDER BY is_sold_out ASC, sort_order ASC, created_at ASC
+		SELECT m.id::text, m.category_id::text, m.name, m.description, m.price, m.image_url,
+		       m.is_best_seller, m.is_sold_out, m.sort_order
+		FROM menu_items m
+		LEFT JOIN categories c ON c.id = m.category_id AND c.cafe_id = m.cafe_id
+		WHERE m.cafe_id = $1::uuid
+		  AND m.is_available = TRUE
+		  AND (m.category_id IS NULL OR c.is_active = TRUE)
+		ORDER BY m.is_sold_out ASC, m.sort_order ASC, m.created_at ASC
 	`
 	rows, err := r.pool.Query(ctx, q, cafeID)
 	if err != nil {
@@ -87,12 +90,31 @@ type CreateMenuItemParams struct {
 	SortOrder    int
 }
 
+func ensureCategoryBelongsToCafe(ctx context.Context, tx pgx.Tx, cafeID, categoryID string) error {
+	var ok string
+	err := tx.QueryRow(
+		ctx,
+		`SELECT id::text FROM categories WHERE id = $1::uuid AND cafe_id = $2::uuid`,
+		categoryID, cafeID,
+	).Scan(&ok)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrCategoryNotFound
+	}
+	return err
+}
+
 func (r *MenuRepository) Create(ctx context.Context, p CreateMenuItemParams) (*model.MenuItem, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
+	if p.CategoryID != nil && *p.CategoryID != "" {
+		if err := ensureCategoryBelongsToCafe(ctx, tx, p.CafeID, *p.CategoryID); err != nil {
+			return nil, err
+		}
+	}
 
 	const q = `
 		INSERT INTO menu_items (
@@ -138,12 +160,31 @@ type UpdateMenuItemParams struct {
 	SortOrder     *int
 }
 
-func (r *MenuRepository) Update(ctx context.Context, cafeID, itemID string, p UpdateMenuItemParams) (*model.MenuItem, error) {
+func (r *MenuRepository) Update(ctx context.Context, cafeID, itemID string, p UpdateMenuItemParams) (*model.MenuItem, string, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
+	var oldImageURL string
+	err = tx.QueryRow(
+		ctx,
+		`SELECT image_url FROM menu_items WHERE id = $1::uuid AND cafe_id = $2::uuid FOR UPDATE`,
+		itemID, cafeID,
+	).Scan(&oldImageURL)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", ErrNotFound
+	}
+	if err != nil {
+		return nil, "", err
+	}
+
+	if p.SetCategory && p.CategoryID != nil && *p.CategoryID != "" {
+		if err := ensureCategoryBelongsToCafe(ctx, tx, cafeID, *p.CategoryID); err != nil {
+			return nil, "", err
+		}
+	}
 
 	const q = `
 		UPDATE menu_items
@@ -170,20 +211,20 @@ func (r *MenuRepository) Update(ctx context.Context, cafeID, itemID string, p Up
 		&item.Price, &item.ImageURL, &item.IsBestSeller, &item.IsSoldOut, &available, &item.SortOrder,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
+		return nil, "", ErrNotFound
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	item.IsAvailable = &available
 
 	if _, err := tx.Exec(ctx, `UPDATE cafes SET menu_version = menu_version + 1 WHERE id = $1::uuid`, cafeID); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return &item, nil
+	return &item, oldImageURL, nil
 }
 
 func (r *MenuRepository) SetSoldOut(ctx context.Context, cafeID, itemID string, soldOut bool) (int64, error) {
@@ -218,23 +259,31 @@ func (r *MenuRepository) SetSoldOut(ctx context.Context, cafeID, itemID string, 
 	return menuVersion, nil
 }
 
-func (r *MenuRepository) Delete(ctx context.Context, cafeID, itemID string) error {
+func (r *MenuRepository) Delete(ctx context.Context, cafeID, itemID string) (string, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	tag, err := tx.Exec(ctx, `DELETE FROM menu_items WHERE id = $1::uuid AND cafe_id = $2::uuid`, itemID, cafeID)
-	if err != nil {
-		return err
+	var oldImageURL string
+	err = tx.QueryRow(
+		ctx,
+		`DELETE FROM menu_items WHERE id = $1::uuid AND cafe_id = $2::uuid RETURNING image_url`,
+		itemID, cafeID,
+	).Scan(&oldImageURL)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
+	if err != nil {
+		return "", err
 	}
 
 	if _, err := tx.Exec(ctx, `UPDATE cafes SET menu_version = menu_version + 1 WHERE id = $1::uuid`, cafeID); err != nil {
-		return err
+		return "", err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	return oldImageURL, nil
 }

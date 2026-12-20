@@ -15,42 +15,47 @@ import (
 )
 
 var (
-	initOnce   sync.Once
+	initMu     sync.Mutex
 	appHandler http.Handler
-	initErr    error
 )
 
-func initServer() {
+func getHandler() (http.Handler, error) {
+	initMu.Lock()
+	defer initMu.Unlock()
+
+	if appHandler != nil {
+		return appHandler, nil
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
-		initErr = err
 		log.Printf("serverless config error: %v", err)
-		return
+		return nil, err
 	}
 
 	pool, err := database.NewPostgresPool(context.Background(), cfg.DatabaseURL, cfg.DBSimpleProtocol)
 	if err != nil {
-		initErr = err
 		log.Printf("serverless database error: %v", err)
-		return
+		return nil, err
 	}
 
 	schemaCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := repository.NewMediaRepository(pool).EnsureSchema(schemaCtx); err != nil {
-		initErr = err
+		pool.Close()
 		log.Printf("serverless media_assets schema error: %v", err)
-		return
+		return nil, err
 	}
 
 	appHandler = server.NewHandler(cfg, pool)
+	return appHandler, nil
 }
 
 func Handler(w http.ResponseWriter, r *http.Request) {
-	initOnce.Do(initServer)
-	if initErr != nil {
+	h, err := getHandler()
+	if err != nil {
 		apihandler.WriteError(w, http.StatusInternalServerError, "server initialization failed")
 		return
 	}
-	appHandler.ServeHTTP(w, r)
+	h.ServeHTTP(w, r)
 }

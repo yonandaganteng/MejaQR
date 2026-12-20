@@ -17,11 +17,25 @@ export function buildReservationWhatsappUrl(whatsappNumber: string, cafeName: st
 	return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 
-export function normalizeInstagramUrl(raw: string): string {
+export function safeExternalUrl(raw: string): string {
 	const trimmed = raw.trim();
 	if (!trimmed) return '';
-	if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-		return trimmed;
+	try {
+		const parsed = new URL(trimmed);
+		if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+			return parsed.toString();
+		}
+		return '';
+	} catch {
+		return '';
+	}
+}
+
+export function normalizeInstagramUrl(raw: string): string {
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed.startsWith('//')) return '';
+	if (trimmed.includes(':')) {
+		return safeExternalUrl(trimmed);
 	}
 	const handle = trimmed.replace(/^@/, '').replace(/^instagram\.com\//i, '').replace(/\/+$/, '');
 	if (!handle) return '';

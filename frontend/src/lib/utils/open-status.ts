@@ -17,9 +17,14 @@ const WEEKDAY_MAP: Record<string, DayKey> = {
 	Sun: 'sun'
 };
 
-function toMinutes(hhmm: string): number {
-	const [h, m] = hhmm.split(':').map((part) => Number.parseInt(part, 10));
-	if (Number.isNaN(h) || Number.isNaN(m)) return 0;
+function toMinutes(hhmm: string): number | null {
+	const parts = hhmm.trim().split(':');
+	if (parts.length !== 2) return null;
+	const h = Number.parseInt(parts[0], 10);
+	const m = Number.parseInt(parts[1], 10);
+	if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+		return null;
+	}
 	return h * 60 + m;
 }
 
@@ -74,8 +79,26 @@ export function computeOpenStatus(cafe: CafeProfile, now: Date = new Date()): Op
 	const openMin = toMinutes(schedule.open);
 	const closeMin = toMinutes(schedule.close);
 
+	if (openMin === null || closeMin === null) {
+		return {
+			isOpen: false,
+			statusText: 'Tutup',
+			todayHours,
+			detailText: 'Jam belum diatur'
+		};
+	}
+
+	if (openMin === closeMin) {
+		return {
+			isOpen: true,
+			statusText: 'Buka',
+			todayHours: '24 Jam',
+			detailText: 'Buka 24 jam'
+		};
+	}
+
 	const isOpen =
-		closeMin >= openMin
+		closeMin > openMin
 			? currentMinutes >= openMin && currentMinutes < closeMin
 			: currentMinutes >= openMin || currentMinutes < closeMin;
 

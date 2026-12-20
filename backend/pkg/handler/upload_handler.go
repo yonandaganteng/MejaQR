@@ -14,7 +14,10 @@ import (
 	"github.com/mejaqr/backend/pkg/service"
 )
 
-const defaultServerlessMaxUploadBytes int64 = 4 * 1024 * 1024
+const (
+	defaultServerlessMaxUploadBytes int64 = 4 * 1024 * 1024
+	multipartOverheadBytes          int64 = 64 * 1024
+)
 
 type UploadHandler struct {
 	media          *repository.MediaRepository
@@ -47,18 +50,22 @@ func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, h.maxUploadBytes)
-	if err := r.ParseMultipartForm(h.maxUploadBytes); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, h.maxUploadBytes+multipartOverheadBytes)
+	if err := r.ParseMultipartForm(h.maxUploadBytes + multipartOverheadBytes); err != nil {
 		WriteError(w, http.StatusRequestEntityTooLarge, "ukuran file melebihi batas maksimum 4 MB")
 		return
 	}
 
-	file, _, err := r.FormFile("file")
+	file, fileHeader, err := r.FormFile("file")
 	if err != nil {
 		WriteError(w, http.StatusBadRequest, "field 'file' wajib disertakan")
 		return
 	}
 	defer file.Close()
+	if fileHeader != nil && fileHeader.Size > h.maxUploadBytes {
+		WriteError(w, http.StatusRequestEntityTooLarge, "ukuran file melebihi batas maksimum 4 MB")
+		return
+	}
 
 	assetType := strings.ToLower(strings.TrimSpace(r.FormValue("type")))
 	maxWidth := 1000
@@ -137,4 +144,25 @@ func (h *UploadHandler) ServeMedia(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", strconv.Itoa(len(asset.Data)))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(asset.Data)
+}
+
+func (h *UploadHandler) DeleteUnusedMedia(w http.ResponseWriter, r *http.Request) {
+	claims, ok := middleware.OwnerFromContext(r.Context())
+	if !ok {
+		WriteError(w, http.StatusUnauthorized, "autentikasi diperlukan")
+		return
+	}
+
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "ID media tidak valid.")
+		return
+	}
+
+	if err := h.media.DeleteUnusedByIDAndCafe(r.Context(), parsedID.String(), claims.CafeID); err != nil {
+		WriteError(w, http.StatusInternalServerError, "gagal menghapus media")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

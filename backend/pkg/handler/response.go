@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -34,8 +35,8 @@ func DecodeJSON(r *http.Request, dst any) error {
 	return nil
 }
 
-func WriteJSONDecodeError(w http.ResponseWriter, err error) {
-	WriteError(w, http.StatusBadRequest, fmt.Sprintf("format JSON tidak valid (%s)", err.Error()))
+func WriteJSONDecodeError(w http.ResponseWriter, _ error) {
+	WriteError(w, http.StatusBadRequest, "Format JSON tidak valid. Periksa kembali field dan tipe data yang dikirim.")
 }
 
 func Slugify(raw string) string {
@@ -52,4 +53,37 @@ func IsUniqueViolation(err error) bool {
 func IsInvalidUUID(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "22P02"
+}
+
+func ValidateSafeURL(raw string, allowRelativePath bool) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", nil
+	}
+	if allowRelativePath && strings.HasPrefix(s, "/") && !strings.HasPrefix(s, "//") {
+		return s, nil
+	}
+	parsed, err := url.Parse(s)
+	if err != nil || parsed.Host == "" {
+		return "", fmt.Errorf("URL harus diawali http:// atau https://")
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return "", fmt.Errorf("URL harus diawali http:// atau https://")
+	}
+	return s, nil
+}
+
+func ValidateInstagramInput(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", nil
+	}
+	if strings.HasPrefix(s, "//") {
+		return "", fmt.Errorf("link Instagram tidak valid")
+	}
+	if strings.Contains(s, ":") {
+		return ValidateSafeURL(s, false)
+	}
+	return s, nil
 }

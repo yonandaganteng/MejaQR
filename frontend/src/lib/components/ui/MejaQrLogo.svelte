@@ -46,8 +46,8 @@
 			<img
 				src="/logo-mejaqr.png"
 				alt="Logo MejaQR"
-				width="640"
-				height="493"
+				width="288"
+				height="221"
 				class={`w-auto shrink-0 object-contain ${imgHeightClass}`}
 			/>
 		</span>
@@ -55,8 +55,8 @@
 		<img
 			src="/logo-mejaqr.png"
 			alt="Logo MejaQR"
-			width="640"
-			height="493"
+			width="288"
+			height="221"
 			class={`w-auto shrink-0 object-contain ${imgHeightClass}`}
 		/>
 	{/if}

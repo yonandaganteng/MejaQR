@@ -3,11 +3,25 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mejaqr/backend/pkg/model"
 )
+
+var (
+	ErrDuplicateCategory = errors.New("duplicate category")
+	ErrCategoryNotFound  = errors.New("category not found")
+)
+
+type CategoryInUseError struct {
+	Count int
+}
+
+func (e *CategoryInUseError) Error() string {
+	return fmt.Sprintf("category still used by %d menu items", e.Count)
+}
 
 type CategoryRepository struct {
 	pool *pgxpool.Pool
@@ -74,6 +88,18 @@ func (r *CategoryRepository) Create(ctx context.Context, cafeID, name, slug stri
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	var exists bool
+	if err := tx.QueryRow(
+		ctx,
+		`SELECT EXISTS(SELECT 1 FROM categories WHERE cafe_id = $1::uuid AND LOWER(TRIM(name)) = LOWER(TRIM($2)))`,
+		cafeID, name,
+	).Scan(&exists); err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, ErrDuplicateCategory
+	}
+
 	const q = `
 		INSERT INTO categories (cafe_id, name, slug, sort_order)
 		VALUES ($1::uuid, $2, $3, $4)
@@ -104,6 +130,36 @@ func (r *CategoryRepository) Update(ctx context.Context, cafeID, categoryID stri
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
+	var lockedID string
+	err = tx.QueryRow(
+		ctx,
+		`SELECT id::text FROM categories WHERE id = $1::uuid AND cafe_id = $2::uuid FOR UPDATE`,
+		categoryID, cafeID,
+	).Scan(&lockedID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if name != nil {
+		var dup bool
+		if err := tx.QueryRow(
+			ctx,
+			`SELECT EXISTS(
+				SELECT 1 FROM categories
+				WHERE cafe_id = $1::uuid AND id <> $2::uuid AND LOWER(TRIM(name)) = LOWER(TRIM($3))
+			)`,
+			cafeID, categoryID, *name,
+		).Scan(&dup); err != nil {
+			return nil, err
+		}
+		if dup {
+			return nil, ErrDuplicateCategory
+		}
+	}
 
 	const q = `
 		UPDATE categories
@@ -142,6 +198,31 @@ func (r *CategoryRepository) Delete(ctx context.Context, cafeID, categoryID stri
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
+	var lockedID string
+	err = tx.QueryRow(
+		ctx,
+		`SELECT id::text FROM categories WHERE id = $1::uuid AND cafe_id = $2::uuid FOR UPDATE`,
+		categoryID, cafeID,
+	).Scan(&lockedID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	var menuCount int
+	if err := tx.QueryRow(
+		ctx,
+		`SELECT COUNT(*) FROM menu_items WHERE cafe_id = $1::uuid AND category_id = $2::uuid`,
+		cafeID, categoryID,
+	).Scan(&menuCount); err != nil {
+		return err
+	}
+	if menuCount > 0 {
+		return &CategoryInUseError{Count: menuCount}
+	}
 
 	tag, err := tx.Exec(ctx, `DELETE FROM categories WHERE id = $1::uuid AND cafe_id = $2::uuid`, categoryID, cafeID)
 	if err != nil {

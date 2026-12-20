@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mejaqr/backend/pkg/middleware"
 	"github.com/mejaqr/backend/pkg/repository"
@@ -49,6 +50,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 	cafeName := strings.TrimSpace(req.CafeName)
 	email := strings.TrimSpace(strings.ToLower(req.Email))
+	waNumber := strings.TrimSpace(req.WhatsappNumber)
 	slug := Slugify(req.Slug)
 	if slug == "" {
 		slug = Slugify(cafeName)
@@ -56,6 +58,14 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 	if cafeName == "" || slug == "" || email == "" || len(req.Password) < 8 {
 		WriteError(w, http.StatusBadRequest, "nama kafe, email, dan password minimal 8 karakter wajib diisi")
+		return
+	}
+	if len(req.Password) > 72 {
+		WriteError(w, http.StatusBadRequest, "Password maksimal 72 karakter.")
+		return
+	}
+	if utf8.RuneCountInString(cafeName) > 120 || len(slug) > 80 || len(waNumber) > 20 || len(email) > 255 {
+		WriteError(w, http.StatusBadRequest, "Panjang data pendaftaran melebihi batas yang diizinkan.")
 		return
 	}
 
@@ -68,7 +78,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	cafe, err := h.cafes.CreateWithDefaultCategories(r.Context(), repository.CreateCafeParams{
 		Slug:           slug,
 		Name:           cafeName,
-		WhatsappNumber: strings.TrimSpace(req.WhatsappNumber),
+		WhatsappNumber: waNumber,
 		OwnerEmail:     email,
 		PasswordHash:   hash,
 	})
@@ -113,12 +123,16 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rec, err := h.cafes.GetAuthByEmail(r.Context(), email)
-	if errors.Is(err, repository.ErrNotFound) || !rec.IsActive {
+	if errors.Is(err, repository.ErrNotFound) {
 		WriteError(w, http.StatusUnauthorized, "email atau password salah")
 		return
 	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "gagal memeriksa akun")
+		return
+	}
+	if !rec.IsActive {
+		WriteError(w, http.StatusUnauthorized, "email atau password salah")
 		return
 	}
 

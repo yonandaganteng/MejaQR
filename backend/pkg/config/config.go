@@ -31,8 +31,15 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("DATABASE_URL wajib diisi (lihat .env.example)")
 	}
 
+	appEnv := getEnvOrDefault("APP_ENV", "development")
+	isProduction := strings.EqualFold(appEnv, "production") || strings.TrimSpace(os.Getenv("VERCEL")) != ""
+
 	jwtSecret := strings.TrimSpace(os.Getenv("JWT_SECRET"))
-	if jwtSecret == "" {
+	if isProduction {
+		if len(jwtSecret) < 32 {
+			return nil, fmt.Errorf("JWT_SECRET wajib diisi minimal 32 karakter di environment production")
+		}
+	} else if jwtSecret == "" {
 		jwtSecret = "mejaqr-dev-secret-change-me-in-production"
 	}
 
@@ -58,7 +65,7 @@ func Load() (*Config, error) {
 
 	return &Config{
 		Port:               getEnvOrDefault("PORT", "8080"),
-		AppEnv:             getEnvOrDefault("APP_ENV", "development"),
+		AppEnv:             appEnv,
 		DatabaseURL:        dbURL,
 		DBSimpleProtocol:   getEnvBool("DB_SIMPLE_PROTOCOL", false),
 		JWTSecret:          jwtSecret,
